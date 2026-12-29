@@ -5,6 +5,7 @@
 - [Product Concept](mulyok-dogam-product-concept.docx) — 서비스 아이디어와 핵심 기능
 - [MVP Service Plan](mulyok-dogam-mvp-service-plan.docx) — 서비스 기획 및 시연 순서
 - [MVP Product Requirements](mulyok-dogam-mvp-prd.docx) — 제품 요구사항 개정판 2.0
+- [MVP Development Plan](mulyok-dogam-mvp-development-plan.md) — 단계별 개발 순서와 완료 기준
 - [MVP ASCII Wireframes](mulyok-dogam-mvp-ascii-wireframes.docx) — 화면 구성과 사용자 흐름
 
 ## Requirements Baseline
