@@ -1,0 +1,178 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import 'shadcn/tailwind.css';
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  color-scheme: light;
+  --background: #fffaf0;
+  --foreground: #34241c;
+  --card: #fffaf0;
+  --card-foreground: #34241c;
+  --popover: #fffaf0;
+  --popover-foreground: #34241c;
+  --primary: #006661;
+  --primary-foreground: #fffaf0;
+  --secondary: #f4ecda;
+  --secondary-foreground: #34241c;
+  --muted: #f4ecda;
+  --muted-foreground: #6b5849;
+  --accent: #aa3421;
+  --accent-foreground: #fffaf0;
+  --destructive: #aa3421;
+  --border: #c9ba9e;
+  --input: #c9ba9e;
+  --ring: #006661;
+  --radius: 0.25rem;
+}
+
+@theme inline {
+  --font-sans: var(--font-noto), 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  --font-hand: var(--font-pen), cursive;
+  --font-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', var(--font-noto), monospace;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+
+  --animate-stamp: stamp-in 380ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+  --animate-shelf: shelf-in 420ms ease-out both;
+
+  @keyframes stamp-in {
+    0% {
+      opacity: 0;
+      transform: scale(1.9) rotate(-14deg);
+    }
+    70% {
+      opacity: 1;
+      transform: scale(0.94) rotate(-7deg);
+    }
+    100% {
+      opacity: 1;
+      transform: scale(1) rotate(-6deg);
+    }
+  }
+
+  @keyframes shelf-in {
+    from {
+      opacity: 0;
+      transform: translateY(-10px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground font-sans;
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+@layer utilities {
+  .ruled {
+    background-image: repeating-linear-gradient(
+      to bottom,
+      transparent 0 31px,
+      color-mix(in srgb, var(--border) 55%, transparent) 31px 32px
+    );
+  }
+  .binder-holes {
+    background-image: radial-gradient(
+      circle at 50% 50%,
+      color-mix(in srgb, var(--foreground) 12%, var(--background)) 0 5px,
+      var(--border) 5px 6px,
+      transparent 6.5px
+    );
+    background-size: 100% 56px;
+    background-repeat: repeat-y;
+    background-position: center 20px;
+  }
+  .spotlight {
+    background-image: radial-gradient(
+      ellipse 70% 60% at 50% 0%,
+      color-mix(in srgb, var(--background) 30%, white) 0%,
+      transparent 70%
+    );
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-stamp,
+  .animate-shelf {
+    animation: none !important;
+  }
+  .animate-stamp {
+    transform: rotate(-6deg);
+  }
+}
+
+[data-world='lab'] {
+  --primary: #16644e;
+  --accent: #17646a;
+  --muted: #d9efe5;
+  --foreground: #133f36;
+  --border: #a1c6b8;
+  --muted-foreground: #43665d;
+}
+[data-world='village'] {
+  --primary: #735121;
+  --muted: #ffedbf;
+  --accent: #a33b14;
+}
+[data-world='museum'] {
+  --primary: #644329;
+  --muted: #efe4cf;
+}
+[data-world='inner'] {
+  color-scheme: dark;
+  --foreground: #faf5ff;
+  --primary: #cabcff;
+  --accent: #ffcca0;
+  --primary-foreground: #191d38;
+  --accent-foreground: #191d38;
+  --muted: #302f52;
+  --muted-foreground: #ccc9e9;
+  --border: #706f98;
+  --ring: #cabcff;
+  --input: #8785b2;
+  --destructive: #ffb7ad;
+  --card: #292944;
+  --card-foreground: #faf5ff;
+}
+.world-print {
+  background-image: radial-gradient(color-mix(in srgb, var(--primary) 14%, transparent) 0.7px, transparent 1px);
+  background-size: 9px 9px;
+}
+[data-world='lab'] .world-print {
+  background-image: linear-gradient(90deg, #26754c12 1px, transparent 1px), linear-gradient(#26754c12 1px, transparent 1px);
+  background-size: 14px 14px;
+}
+[data-world='inner'] .world-print {
+  background: radial-gradient(ellipse at center, #443d72, transparent 74%);
+}
