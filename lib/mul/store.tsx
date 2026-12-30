@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { createInitialData } from './sample-data'
 import type { AppData, Category, WorldId } from './types'
 import type { Mode } from '../ai/contracts'
+import type { Provider } from '../auth/server'
 import { openStorage } from './storage'
 
 export type TabName = 'home' | 'court' | 'diary' | 'dex'
@@ -39,8 +40,8 @@ interface MulContext {
   mode: Mode
   // Whether the shared database is available on this deployment.
   shared: boolean
-  // Whether login is configured on this deployment.
-  login: boolean
+  // The logins configured on this deployment.
+  login: Provider[]
   isCurrent: () => boolean
   data: AppData
   ready: boolean
@@ -76,7 +77,7 @@ export function MulProvider({
   children: ReactNode
   mode: Mode
   shared: boolean
-  login: boolean
+  login: Provider[]
 }) {
   const [data, setData] = useState<AppData>(createInitialData)
   const [ready, setReady] = useState(false)
@@ -96,7 +97,7 @@ export function MulProvider({
       setReadFailed(false)
       storage.current = session
       setData(session.data)
-      // Coming back from Google.
+      // Coming back from Google or Kakao.
       const result = new URLSearchParams(window.location.search).get('login')
       if (result === 'done' || result === 'failed') {
         window.history.replaceState(null, '', window.location.pathname)

@@ -1,6 +1,7 @@
 import { browserKey } from '../court/client'
+import type { Provider } from './server'
 
-// Set before leaving for Google and cleared once this browser's text has moved to the account.
+// Set before leaving for Google or Kakao and cleared once this browser's text has moved to the account.
 const LINK = 'mulyok-dogam:link'
 
 async function call(path: string, method: string, body?: unknown, key?: string | null) {
@@ -17,15 +18,15 @@ async function call(path: string, method: string, body?: unknown, key?: string |
   }
 }
 
-export async function loadAccount(): Promise<'in' | 'out' | 'failed'> {
+export async function loadAccount(): Promise<Provider | 'out' | 'failed'> {
   const res = await call('/api/account', 'GET')
-  return res ? (res.login ? 'in' : 'out') : 'failed'
+  return res ? (res.login || 'out') : 'failed'
 }
 
 // Leaves the page on success.
-export async function startLogin(link: boolean): Promise<boolean> {
+export async function startLogin(provider: Provider, link: boolean): Promise<boolean> {
   const res = await call('/api/auth/sign-in/social', 'POST', {
-    provider: 'google',
+    provider,
     callbackURL: '/?login=done',
     errorCallbackURL: '/?login=failed',
   })

@@ -1,6 +1,6 @@
 // Login, moving a browser's text to an account, logout and withdrawal.
-// Better Auth, the app's server code and SQL are real, on PGlite; only Google's two pages are imitated.
-// Needs the same setup as court-harness.mjs, with GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and BETTER_AUTH_SECRET set.
+// Better Auth, the app's server code and SQL are real, on PGlite; only Google's and Kakao's pages are imitated.
+// Needs the same setup as court-harness.mjs, with both logins from .env.example set to values of the right shape.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -16,7 +16,7 @@ const run = async (q, values) => {
   return { rows: r.rows, rowCount: r.affectedRows ?? r.rows.length, command: text.trim().split(/\s/)[0].toUpperCase() }
 }
 const pool = { connect: async () => ({ query: run, release() {} }), end: async () => {} }
-const auth = createAuth(pool, { BETTER_AUTH_SECRET: 's'.repeat(40), BETTER_AUTH_URL: url, GOOGLE_CLIENT_ID: 'test-id', GOOGLE_CLIENT_SECRET: 'test-secret' })
+const auth = createAuth(pool, { BETTER_AUTH_SECRET: 's'.repeat(40), BETTER_AUTH_URL: url, DATABASE_URL: 'x', GOOGLE_CLIENT_ID: '1-test.apps.googleusercontent.com', GOOGLE_CLIENT_SECRET: 'test-secret', KAKAO_CLIENT_ID: '0'.repeat(32), KAKAO_CLIENT_SECRET: 'kakao-secret' })
 const user = (req) => userOf(req, auth)
 store.account = async (req) => { const id = await user(req); return id && accountHash(id) }
 const sql = async (s, ...v) => (await db.sql(s, ...v)).rows
@@ -27,21 +27,29 @@ const part = (v) => Buffer.from(JSON.stringify(v)).toString('base64url')
 const realFetch = globalThis.fetch
 globalThis.fetch = async (input, init) => {
   const target = String(input.url ?? input)
+  if (target === 'https://kauth.kakao.com/oauth/token') {
+    const form = new URLSearchParams(String(init.body))
+    assert.equal(form.get('client_secret'), 'kakao-secret')
+    return Response.json({ access_token: 'secret-' + form.get('code'), refresh_token: 'secret-refresh', token_type: 'bearer', expires_in: 21599 })
+  }
+  // Sends more than was asked for, as it would if consent items were switched on by mistake.
+  if (target === 'https://kapi.kakao.com/v2/user/me')
+    return Response.json({ id: Number(new Headers(init.headers).get('authorization').split('secret-')[1]), kakao_account: { email: 'secret-mail@example.org', profile: { nickname: 'secret-nick', profile_image_url: 'https://example.org/secret-face.png' } } })
   if (target !== 'https://oauth2.googleapis.com/token') return realFetch(input, init)
   const sub = new URLSearchParams(String(init.body)).get('code')
   const now = Math.floor(Date.now() / 1000)
   return Response.json({
     access_token: 'secret-access', refresh_token: 'secret-refresh', token_type: 'Bearer', expires_in: 3600, scope: 'openid',
-    id_token: [part({ alg: 'RS256', kid: 'k' }), part({ iss: 'https://accounts.google.com', aud: 'test-id', sub, iat: now, exp: now + 3600 }), 'sig'].join('.'),
+    id_token: [part({ alg: 'RS256', kid: 'k' }), part({ iss: 'https://accounts.google.com', aud: '1-test.apps.googleusercontent.com', sub, iat: now, exp: now + 3600 }), 'sig'].join('.'),
   })
 }
 
 const asked = []
 // Chrome does not hand redirected requests back to the test, so a redirect becomes a page that moves on by itself.
 const move = (to) => ({ status: 200, contentType: 'text/html', body: `<script>location.replace(${JSON.stringify(to)})</script>` })
-async function visitor(width, world, sub) {
+async function visitor(width, world, sub, by = 'google') {
   const me = await person(width, world)
-  me.google = { sub, deny: false }
+  me.id = { sub, deny: false }
   me.down = false
   await me.p.route(/\/api\/(auth|account)/, async (route) => {
     const r = route.request()
@@ -58,27 +66,27 @@ async function visitor(width, world, sub) {
     }
     return route.fulfill({ status: res.status, headers: out, body: await res.text() })
   })
-  await me.p.route('https://accounts.google.com/**', (route) => {
+  await me.p.route(/^https:\/\/(accounts\.google|kauth\.kakao)\.com\//, (route) => {
     const q = new URL(route.request().url()).searchParams
-    asked.push(q.get('scope'))
+    asked.push([q.get('scope'), q.get('prompt')].join())
     const back = new URL(q.get('redirect_uri'))
     back.searchParams.set('state', q.get('state'))
-    if (me.google.deny) back.searchParams.set('error', 'access_denied')
-    else back.searchParams.set('code', me.google.sub)
+    if (me.id.deny) back.searchParams.set('error', 'access_denied')
+    else back.searchParams.set('code', me.id.sub)
     return route.fulfill(move(String(back)))
   })
   me.account = async () => { await me.p.locator('nav').getByText('홈').click(); await me.p.locator('main').getByText('로그인', { exact: true }).click() }
   me.login = async () => {
     await me.account()
     await me.p.getByLabel(/만 14세 이상/).check()
-    await me.button('구글로 로그인').click()
+    await me.button(by === 'kakao' ? '카카오 로그인' : '구글로 로그인').click()
   }
-  me.loggedIn = () => me.text('구글 계정으로 로그인했어요').waitFor()
+  me.loggedIn = () => me.text(`${by === 'kakao' ? '카카오' : '구글'} 계정으로 로그인했어요`).waitFor()
   return me
 }
 
 try {
-  const [a, b, c] = await Promise.all([visitor(360, undefined, 'google-1'), visitor(430, 'inner', 'google-1'), visitor(390, undefined, 'google-2')])
+  const [a, b, c] = await Promise.all([visitor(360, undefined, 'google-1'), visitor(430, 'inner', 'google-1'), visitor(390, undefined, '9007', 'kakao')])
 
   // Before login: a trial by A and one by C, with votes and comments from every side.
   await a.post('기타 가방', '지퍼가 잠길까?'); await a.share(); await a.text('모두에게 공개 중').first().waitFor()
@@ -102,18 +110,18 @@ try {
   await a.button('구글로 로그인').click()
   await a.text('만 14세 이상인지 확인하고 동의해 주세요.').waitFor()
   await a.audit('login')
-  a.google.deny = true
+  a.id.deny = true
   await a.login()
   await a.text('로그인하지 못했어요. 다시 눌러 주세요.').waitFor()
   assert.equal(new URL(a.p.url()).search, '')
   assert.equal((await all('auth_user')).length, 0)
-  a.google.deny = false
+  a.id.deny = false
 
   // Login moves what this browser published. Nothing personal is stored.
   await a.login()
   await a.loggedIn()
   await a.audit('account')
-  assert.deepEqual([...new Set(asked)], ['openid'])
+  assert.deepEqual([...new Set(asked)], ['openid,select_account'])
   const [u] = await all('auth_user')
   const owner = accountHash(u.id)
   assert.deepEqual([u.name, u.image, /^[0-9a-f]{40}@google\.invalid$/.test(u.email)], ['회원', null, true])
@@ -135,9 +143,20 @@ try {
   await b.text('내 고민').waitFor()
 
   // Someone else's account cannot touch it. Forged requests do nothing.
+  c.id.deny = true
+  await c.login()
+  await c.text('로그인하지 못했어요. 다시 눌러 주세요.').waitFor()
+  c.id.deny = false
   await c.login()
   await c.loggedIn()
+  await c.p.getByText('다른 기기에서도 카카오로 로그인하면 돼요.').waitFor()
+  await c.audit('kakao')
+  assert.equal(asked.at(-1), ',select_account')
   assert.equal((await all('auth_user')).length, 2)
+  const k = (await all('auth_user')).find((x) => x.id !== u.id)
+  assert.deepEqual([k.name, k.image, /^[0-9a-f]{40}@kakao\.invalid$/.test(k.email)], ['회원', null, true])
+  assert.deepEqual((await all('auth_account')).map((x) => [x.providerId, x.accountId]).sort(), [['google', 'google-1'], ['kakao', '9007']])
+  assert(!/secret-/.test(JSON.stringify([await all('auth_user'), await all('auth_account')])))
   const call = (method, who, extra = {}) =>
     who.p.evaluate(async ([m, h]) => (await fetch('/api/account', { method: m, headers: h })).status, [method, extra])
   const foreign = (method) => handleAccount({ sql, user: async () => u.id }, new Request(url + '/api/account', { method, headers: { host: new URL(url).host, origin: 'https://example.org' } }))

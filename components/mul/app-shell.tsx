@@ -15,6 +15,7 @@ import { CriterionEditor } from './screens/criterion-editor'
 import { CategoryScreen } from './screens/records'
 import { DexScreen, ExampleTourScreen } from './screens/dex'
 import { DressScreen } from './screens/dress'
+import type { Provider } from '@/lib/auth/server'
 import { AccountScreen } from './screens/account'
 import { GuestbookScreen } from './screens/guestbook'
 import { DiaryDetail } from './screens/diary-detail'
@@ -211,7 +212,7 @@ function Shell() {
   )
 }
 
-export function MulApp({ mode, shared, login }: { mode: Mode; shared: boolean; login: boolean }) {
+export function MulApp({ mode, shared, login }: { mode: Mode; shared: boolean; login: Provider[] }) {
   return (
     <MulProvider mode={mode} shared={shared} login={login}>
       <SharedSync />

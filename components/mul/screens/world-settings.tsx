@@ -132,7 +132,7 @@ export function SettingsScreen() {
         <PaperButton block onClick={() => enterWorld(choice)}>{getWorld(choice).enter}</PaperButton>
       </section>
 
-      {login && (
+      {login.length > 0 && (
         <section aria-labelledby="set-login" className="flex flex-col gap-3">
           <div className="flex flex-col gap-1">
             <h2 id="set-login" className="text-xl font-black">

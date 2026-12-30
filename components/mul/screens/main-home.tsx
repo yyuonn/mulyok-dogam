@@ -88,7 +88,7 @@ export function MainHome() {
           </span>
           <ChevronRight aria-hidden="true" size={19} />
         </button>
-        {login && (
+        {login.length > 0 && (
           <button type="button" className="flex min-h-20 w-full items-center gap-3 rounded-2xl bg-muted px-3 py-3 text-left"
             onClick={() => push({ name: 'account' })}>
             <CircleUserRound aria-hidden="true" className="shrink-0 text-primary" size={26} />

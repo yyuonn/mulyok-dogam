@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { handleAccount } from '../lib/auth/account'
-import { accountHash, handleAuth, loginReady, userOf } from '../lib/auth/server'
+import { accountHash, handleAuth, loginProviders, userOf } from '../lib/auth/server'
 
 const request = (method: string, headers: Record<string, string> = {}) =>
   new Request('http://localhost:3000/api/account', {
@@ -12,11 +12,19 @@ const KEY = '11111111-1111-4111-8111-111111111111'
 
 test('로그인은 필요한 설정이 모두 있을 때만 켜진다', async (t) => {
   t.mock.method(console, 'warn', () => {})
-  const full = { DATABASE_URL: 'a', GOOGLE_CLIENT_ID: '1-b.apps.googleusercontent.com', GOOGLE_CLIENT_SECRET: 'c', BETTER_AUTH_SECRET: 'd', NODE_ENV: 'test' as const }
-  assert.equal(loginReady(full), true)
-  for (const name of ['DATABASE_URL', 'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'BETTER_AUTH_SECRET'])
-    assert.equal(loginReady({ ...full, [name]: '' }), false)
-  assert.equal(loginReady({ ...full, GOOGLE_CLIENT_ID: 'GOCSPX-misplaced-secret' }), false)
+  const base = { DATABASE_URL: 'a', BETTER_AUTH_SECRET: 'd', NODE_ENV: 'test' as const }
+  const google = { GOOGLE_CLIENT_ID: '1-b.apps.googleusercontent.com', GOOGLE_CLIENT_SECRET: 'c' }
+  const kakao = { KAKAO_CLIENT_ID: '0123456789abcdef0123456789abcdef', KAKAO_CLIENT_SECRET: 'Ab3'.repeat(10) }
+  const full = { ...base, ...google, ...kakao }
+  assert.deepEqual(loginProviders(full), ['kakao', 'google'])
+  assert.deepEqual(loginProviders({ ...base, ...google }), ['google'])
+  assert.deepEqual(loginProviders({ ...base, ...kakao }), ['kakao'])
+  for (const name of ['DATABASE_URL', 'BETTER_AUTH_SECRET']) assert.deepEqual(loginProviders({ ...full, [name]: '' }), [])
+  // One login set up wrongly does not take the other one down.
+  for (const wrong of [{ GOOGLE_CLIENT_ID: 'GOCSPX-misplaced-secret' }, { GOOGLE_CLIENT_ID: '' }, { GOOGLE_CLIENT_SECRET: '' }])
+    assert.deepEqual(loginProviders({ ...full, ...wrong }), ['kakao'])
+  for (const wrong of [{ KAKAO_CLIENT_ID: kakao.KAKAO_CLIENT_SECRET }, { KAKAO_CLIENT_SECRET: kakao.KAKAO_CLIENT_ID }, { KAKAO_CLIENT_SECRET: '' }])
+    assert.deepEqual(loginProviders({ ...full, ...wrong }), ['google'])
   assert.equal((await handleAuth(request('POST'), null)).status, 404)
   assert.equal(await userOf(request('GET', { cookie: 'better-auth.session_token=x' }), null), null)
   const broken = Promise.reject(Error('down'))

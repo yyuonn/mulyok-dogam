@@ -44,7 +44,11 @@ export async function handleAccount({ sql, user }: Deps, req: Request) {
   if (req.method !== 'GET' && !sameOrigin(req)) return reply(403, { error: 'origin' })
   try {
     const id = sql && (await user(req))
-    if (req.method === 'GET') return reply(200, { login: !!id })
+    if (req.method === 'GET') {
+      if (!sql || !id) return reply(200, { login: false })
+      const [account] = await sql`select "providerId" from auth_account where "userId" = ${id}`
+      return reply(200, { login: account?.providerId ?? false })
+    }
     if (!sql || !id) return reply(401, { error: 'login' })
     if (req.method === 'DELETE') {
       await withdraw(sql, id)

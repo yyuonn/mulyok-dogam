@@ -3,15 +3,33 @@ import { Pool } from '@neondatabase/serverless'
 
 const sha = (text: string) => createHash('sha256').update(text).digest('hex')
 
-// Login is offered only where every part of it is configured. The client ID is visible in Google's login
-// address, so anything that does not look like one, such as a secret pasted in its place, keeps login off.
-export function loginReady(env: NodeJS.ProcessEnv = process.env) {
-  return !!(env.DATABASE_URL && /^[\w-]+\.apps\.googleusercontent\.com$/.test(env.GOOGLE_CLIENT_ID ?? '') && env.GOOGLE_CLIENT_SECRET && env.BETTER_AUTH_SECRET)
+export type Provider = 'google' | 'kakao'
+
+// Each login is offered only where every part of it is configured. Client IDs are visible in the login
+// address, so anything that does not look like one, such as a secret pasted in its place, keeps that login off.
+export function loginProviders(env: NodeJS.ProcessEnv = process.env): Provider[] {
+  const { KAKAO_CLIENT_ID: kakao = '', KAKAO_CLIENT_SECRET: secret } = env
+  if (!env.DATABASE_URL || !env.BETTER_AUTH_SECRET) return []
+  return [
+    ...(/^[0-9a-f]{32}$/.test(kakao) && secret && secret !== kakao ? (['kakao'] as const) : []),
+    ...(/^[\w-]+\.apps\.googleusercontent\.com$/.test(env.GOOGLE_CLIENT_ID ?? '') && env.GOOGLE_CLIENT_SECRET
+      ? (['google'] as const)
+      : []),
+  ]
 }
+
+// The required columns get values that say nothing about the person.
+const nobody = (provider: Provider, id: string | number) => ({
+  name: '회원',
+  email: sha(`${provider}:${id}`).slice(0, 40) + `@${provider}.invalid`,
+  emailVerified: false,
+  image: undefined,
+})
 
 // Loaded on first use, so visitors who never log in do not wait for it.
 export async function createAuth(pool: unknown, env: NodeJS.ProcessEnv) {
   const { betterAuth } = await import('better-auth')
+  const offered = loginProviders(env)
   return betterAuth({
     appName: '물욕도감',
     baseURL: env.BETTER_AUTH_URL,
@@ -26,26 +44,31 @@ export async function createAuth(pool: unknown, env: NodeJS.ProcessEnv) {
     onAPIError: { errorURL: '/?login=failed' },
     socialProviders: {
       google: {
+        enabled: offered.includes('google'),
         clientId: env.GOOGLE_CLIENT_ID!,
         clientSecret: env.GOOGLE_CLIENT_SECRET!,
         prompt: 'select_account',
-        // Asks only which account this is. Google then sends no name, email or picture,
-        // so the required columns get values that say nothing about the person.
+        // Asks only which account this is. Google then sends no name, email or picture.
         disableDefaultScope: true,
         scope: ['openid'],
         includeGrantedScopes: false,
-        mapProfileToUser: ({ sub }) => ({
-          name: '회원',
-          email: sha('google:' + sub).slice(0, 40) + '@google.invalid',
-          emailVerified: false,
-          image: undefined,
-        }),
+        mapProfileToUser: ({ sub }) => nobody('google', sub),
+      },
+      kakao: {
+        enabled: offered.includes('kakao'),
+        clientId: env.KAKAO_CLIENT_ID!,
+        clientSecret: env.KAKAO_CLIENT_SECRET!,
+        // The provider has no prompt option of its own.
+        authorizationEndpoint: 'https://kauth.kakao.com/oauth/authorize?prompt=select_account',
+        // With no consent items requested, Kakao sends only its member number for this app.
+        disableDefaultScope: true,
+        mapProfileToUser: ({ id }) => nobody('kakao', id),
       },
     },
     databaseHooks: {
       account: {
         create: {
-          // The app never calls Google again, so it keeps no tokens.
+          // The app never calls Google or Kakao again, so it keeps no tokens.
           before: async (account) => ({
             data: { ...account, accessToken: null, refreshToken: null, idToken: null },
           }),
@@ -63,7 +86,7 @@ export type Auth = Awaited<ReturnType<typeof createAuth>>
 let current: Promise<Auth> | undefined
 
 export function auth(): Promise<Auth> | null {
-  if (!loginReady()) return null
+  if (!loginProviders().length) return null
   if (!current) {
     const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 3, idleTimeoutMillis: 5000 })
     // An idle connection that the database closes must not stop the server.
@@ -88,7 +111,12 @@ export async function accountOf(req: Request) {
 }
 
 // Only these endpoints are used. The rest, such as profile editing, stay closed.
-const OPEN = ['POST /api/auth/sign-in/social', 'GET /api/auth/callback/google', 'POST /api/auth/sign-out']
+const OPEN = [
+  'POST /api/auth/sign-in/social',
+  'GET /api/auth/callback/google',
+  'GET /api/auth/callback/kakao',
+  'POST /api/auth/sign-out',
+]
 
 export async function handleAuth(req: Request, from: Promise<Auth> | null = auth()) {
   if (!from || !OPEN.includes(req.method + ' ' + new URL(req.url).pathname))
@@ -100,7 +128,7 @@ export async function handleAuth(req: Request, from: Promise<Auth> | null = auth
   } catch (err) {
     console.warn('[auth]', err instanceof Error ? err.name : 'unknown')
   }
-  // The person is looking at this address on the way back from Google, so return them to the app.
+  // The person is looking at this address on the way back from Google or Kakao, so return them to the app.
   if (req.method === 'GET') return new Response(null, { status: 302, headers: { location: '/?login=failed' } })
   return Response.json({ error: 'unavailable' }, { status: 503 })
 }
