@@ -8,19 +8,19 @@ const { chromium } = require('playwright-core')
 const { PGlite } = require('@electric-sql/pglite')
 const { courtStore } = require('../dist/lib/court/database.js')
 const api = require('../dist/lib/court/server.js')
-const url = process.env.COURT_URL || 'http://127.0.0.1:3105'
+export const url = process.env.COURT_URL || 'http://127.0.0.1:3105'
 assert(['localhost', '127.0.0.1'].includes(new URL(url).hostname))
 
 export const db = new PGlite()
 const ddl = readFileSync(new URL('../db/court.sql', import.meta.url), 'utf8')
 await db.exec(ddl)
 await db.exec(ddl)
-const store = courtStore(async (strings, ...values) => (await db.sql(strings, ...values)).rows)
+export const store = courtStore(async (strings, ...values) => (await db.sql(strings, ...values)).rows)
 export const rows = async () => (await db.query('select * from shared_trials order by created_at')).rows
-export const send = (method, path, body, key, query = '') => {
+export const send = (method, path, body, key, query = '', cookie = undefined) => {
   const req = new Request(url + '/api/court' + query, {
     method,
-    headers: { host: new URL(url).host, origin: url, 'content-type': 'application/json', ...(key && { 'x-mulyok-key': key }) },
+    headers: { host: new URL(url).host, origin: url, 'content-type': 'application/json', ...(key && { 'x-mulyok-key': key }), ...(cookie && { cookie }) },
     body: body === undefined ? undefined : body,
   })
   const [id, part, item] = (path ?? '').split('/')
@@ -47,7 +47,7 @@ export async function person(width, world) {
     if (r.method() === 'POST') state.posts++
     if (state.down) return route.abort()
     const id = new URL(r.url()).pathname.split('/').slice(3).join('/')
-    const res = await send(r.method(), id, r.postData() ?? undefined, r.headers()['x-mulyok-key'], new URL(r.url()).search)
+    const res = await send(r.method(), id, r.postData() ?? undefined, r.headers()['x-mulyok-key'], new URL(r.url()).search, (await r.allHeaders()).cookie)
     await new Promise((x) => setTimeout(x, 60))
     return route.fulfill({ status: res.status, contentType: 'application/json', body: await res.text() })
   })

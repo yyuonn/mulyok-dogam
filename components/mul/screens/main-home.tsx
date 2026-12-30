@@ -2,7 +2,7 @@
 
 import { Clerk } from '../characters'
 
-import { ArrowRight, ChevronRight, Compass, MessageCircle, PenLine, Plus } from 'lucide-react'
+import { ArrowRight, ChevronRight, CircleUserRound, Compass, MessageCircle, PenLine, Plus } from 'lucide-react'
 import { useMul } from '@/lib/mul/store'
 import { won } from '@/lib/mul/format'
 import { itemFor } from '@/lib/mul/items'
@@ -10,7 +10,7 @@ import { ItemArt } from '../item-art'
 import { ExampleTag, PaperButton } from '../primitives'
 
 export function MainHome() {
-  const { data, push, openFrom, goTab, setCourtTab } = useMul()
+  const { data, login, push, openFrom, goTab, setCourtTab } = useMul()
   const draft = data.diaries.find(d => d.draft)
   const trial = data.trials.find(t => t.owner === 'other' && !t.decision)
 
@@ -88,6 +88,17 @@ export function MainHome() {
           </span>
           <ChevronRight aria-hidden="true" size={19} />
         </button>
+        {login && (
+          <button type="button" className="flex min-h-20 w-full items-center gap-3 rounded-2xl bg-muted px-3 py-3 text-left"
+            onClick={() => push({ name: 'account' })}>
+            <CircleUserRound aria-hidden="true" className="shrink-0 text-primary" size={26} />
+            <span className="flex flex-1 flex-col gap-0.5">
+              <span className="text-[17px] font-black">로그인</span>
+              <span className="text-[13px] text-muted-foreground">공개한 글을 어느 기기에서든 관리해요.</span>
+            </span>
+            <ChevronRight aria-hidden="true" size={19} />
+          </button>
+        )}
         <p className="text-sm leading-relaxed text-muted-foreground">
           내 기록은 이 브라우저에만 저장돼요. 브라우저 데이터를 지우면 기록도 사라져요. 직접 공개한 고민과 투표, 의견, 방명록 글은 서버에 저장돼요.
         </p>

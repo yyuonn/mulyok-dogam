@@ -15,6 +15,7 @@ import { CriterionEditor } from './screens/criterion-editor'
 import { CategoryScreen } from './screens/records'
 import { DexScreen, ExampleTourScreen } from './screens/dex'
 import { DressScreen } from './screens/dress'
+import { AccountScreen } from './screens/account'
 import { GuestbookScreen } from './screens/guestbook'
 import { DiaryDetail } from './screens/diary-detail'
 import { DiaryEditor } from './screens/diary-editor'
@@ -44,6 +45,7 @@ const TITLES: Record<View['name'], string> = {
   settings: '설정',
   dress: '서기 꾸미기',
   guestbook: '방명록',
+  account: '로그인',
 }
 
 const TABS: { id: TabName; label: string }[] = [
@@ -93,6 +95,8 @@ function renderView(view: View) {
       return <DressScreen />
     case 'guestbook':
       return <GuestbookScreen />
+    case 'account':
+      return <AccountScreen result={view.result} />
     case 'settings':
       return <SettingsScreen />
   }
@@ -207,9 +211,9 @@ function Shell() {
   )
 }
 
-export function MulApp({ mode, shared }: { mode: Mode; shared: boolean }) {
+export function MulApp({ mode, shared, login }: { mode: Mode; shared: boolean; login: boolean }) {
   return (
-    <MulProvider mode={mode} shared={shared}>
+    <MulProvider mode={mode} shared={shared} login={login}>
       <SharedSync />
       <Shell />
     </MulProvider>

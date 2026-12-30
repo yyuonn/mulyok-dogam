@@ -1,4 +1,5 @@
 import { neon } from '@neondatabase/serverless'
+import { accountOf } from '../auth/server'
 import {
   COMMENT_LIST_LIMIT,
   COMMENTS_PER_DAY,
@@ -181,7 +182,12 @@ export function courtStore(sql: Query): CourtStore {
   }
 }
 
-export function database(): CourtStore | null {
+export function query(): Query | null {
   const url = process.env.DATABASE_URL
-  return url ? courtStore(neon(url) as unknown as Query) : null
+  return url ? (neon(url) as unknown as Query) : null
+}
+
+export function database(): CourtStore | null {
+  const sql = query()
+  return sql && { ...courtStore(sql), account: accountOf }
 }

@@ -145,7 +145,7 @@ export function SharePanel({ trial }: { trial: Trial }) {
               <p>누구나 위 내용과 나중에 내린 결정을 볼 수 있어요. 이름은 ‘익명’으로 나와요.</p>
               <p>내 상황, 증거, 일기와 기준은 공개되지 않아요.</p>
               <p className="text-sm text-muted-foreground">
-                이 브라우저의 데이터를 지우면 공개한 고민을 직접 삭제할 수 없어요.
+                로그인하지 않고 공개하면, 이 브라우저의 데이터를 지운 뒤에는 직접 삭제할 수 없어요.
               </p>
             </>
           )}

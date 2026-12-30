@@ -96,7 +96,7 @@ export function WorldSelectScreen() {
 }
 
 export function SettingsScreen() {
-  const { data, enterWorld, resetAll } = useMul()
+  const { data, enterWorld, resetAll, login, push } = useMul()
   const [choice, setChoice] = useState(data.world)
   const [confirming, setConfirming] = useState(false)
   const published = data.trials.flatMap((t) => (t.sharedId ? [t.sharedId] : []))
@@ -131,6 +131,20 @@ export function SettingsScreen() {
         <WorldList name="world-settings" value={choice} onChange={setChoice} />
         <PaperButton block onClick={() => enterWorld(choice)}>{getWorld(choice).enter}</PaperButton>
       </section>
+
+      {login && (
+        <section aria-labelledby="set-login" className="flex flex-col gap-3">
+          <div className="flex flex-col gap-1">
+            <h2 id="set-login" className="text-xl font-black">
+              로그인
+            </h2>
+            <p className="text-sm text-muted-foreground">공개한 고민과 의견을 다른 기기에서도 관리해요.</p>
+          </div>
+          <PaperButton variant="outline" className="self-start" onClick={() => push({ name: 'account' })}>
+            로그인 관리
+          </PaperButton>
+        </section>
+      )}
 
       <AiSettings />
       <section aria-labelledby="set-reset" className="flex flex-col gap-3">
