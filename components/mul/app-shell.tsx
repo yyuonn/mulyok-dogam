@@ -14,6 +14,7 @@ import { CriterionEditor } from './screens/criterion-editor'
 import { CategoryScreen } from './screens/records'
 import { DexScreen, ExampleTourScreen } from './screens/dex'
 import { DressScreen } from './screens/dress'
+import { GuestbookScreen } from './screens/guestbook'
 import { DiaryDetail } from './screens/diary-detail'
 import { DiaryEditor } from './screens/diary-editor'
 import { DiaryScreen } from './screens/diary-list'
@@ -41,6 +42,7 @@ const TITLES: Record<View['name'], string> = {
   exampleTour: '예시 둘러보기',
   settings: '설정',
   dress: '서기 꾸미기',
+  guestbook: '방명록',
 }
 
 const TABS: { id: TabName; label: string }[] = [
@@ -88,6 +90,8 @@ function renderView(view: View) {
       return <ExampleTourScreen />
     case 'dress':
       return <DressScreen />
+    case 'guestbook':
+      return <GuestbookScreen />
     case 'settings':
       return <SettingsScreen />
   }

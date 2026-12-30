@@ -11,7 +11,7 @@ export type Feature = keyof typeof features
 export type Mode = 'off' | 'mock' | 'adult-kr'
 
 // A surname, a common given name, then a word end or a particle. Everyday words of the same shape are listed first.
-const fullName = new RegExp(
+export const fullName = new RegExp(
   '(?:^|[^가-힣])' +
     '(?!나은지|하소연|최우수|지정석|조수석|전자동|유아동|정회원|유치원|구성원|조합원|임직원|이고민|안[좋맞남많같]아)' +
     '[김이박최정강조윤장임한오서신권황안송전고문손유홍민남백허심노하곽성차주우구진류나지엄채원천양]' +

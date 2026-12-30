@@ -2,7 +2,7 @@
 
 import { Clerk } from '../characters'
 
-import { ArrowRight, ChevronRight, Compass, PenLine, Plus } from 'lucide-react'
+import { ArrowRight, ChevronRight, Compass, MessageCircle, PenLine, Plus } from 'lucide-react'
 import { useMul } from '@/lib/mul/store'
 import { won } from '@/lib/mul/format'
 import { itemFor } from '@/lib/mul/items'
@@ -67,7 +67,7 @@ export function MainHome() {
         </section>
       )}
 
-      <section>
+      <section className="flex flex-col gap-3">
         <button type="button" className="flex min-h-20 w-full items-center gap-3 rounded-2xl bg-muted px-3 py-3 text-left"
           onClick={() => push({ name: 'world' })}>
           <Compass aria-hidden="true" className="shrink-0 text-primary" size={26} />
@@ -76,6 +76,15 @@ export function MainHome() {
             <span className="text-[13px] text-muted-foreground">
               다섯 세계 중 내 취향을 찾아보세요.
             </span>
+          </span>
+          <ChevronRight aria-hidden="true" size={19} />
+        </button>
+        <button type="button" className="flex min-h-20 w-full items-center gap-3 rounded-2xl bg-muted px-3 py-3 text-left"
+          onClick={() => push({ name: 'guestbook' })}>
+          <MessageCircle aria-hidden="true" className="shrink-0 text-primary" size={26} />
+          <span className="flex flex-1 flex-col gap-0.5">
+            <span className="text-[17px] font-black">방명록</span>
+            <span className="text-[13px] text-muted-foreground">이름 없이 한마디 남겨 보세요.</span>
           </span>
           <ChevronRight aria-hidden="true" size={19} />
         </button>

@@ -27,6 +27,7 @@ export type View =
   | { name: 'exampleTour' }
   | { name: 'settings' }
   | { name: 'dress' }
+  | { name: 'guestbook' }
 
 interface StackEntry {
   view: View

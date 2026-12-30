@@ -87,7 +87,7 @@ const reply = (status: number, body: unknown) =>
   Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } })
 const failure = (status: number) => reply(status, { error: 'unavailable' })
 
-async function readBody(req: Request) {
+export async function readBody(req: Request) {
   const reader = req.body?.getReader()
   if (!reader) throw Error()
   const decoder = new TextDecoder('utf-8', { fatal: true })
