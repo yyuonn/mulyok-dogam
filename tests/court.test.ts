@@ -34,7 +34,7 @@ test('공개할 고민은 정해진 항목만 남기고 연락처와 잘못된 �
     null, [], {}, { ...input, title: ' ' }, { ...input, title: '가'.repeat(41) }, { ...input, worry: '가'.repeat(201) },
     { ...input, price: 0 }, { ...input, price: 1.5 }, { ...input, price: '1' }, { ...input, category: '차' },
     { ...input, worry: 'https://a.b' }, { ...input, worry: '010-0000-0000' }, { ...input, title: '김민수가 준 가방' },
-    ...['일기', ['일기'], [{ title: '가방' }], [{ title: '가방', excerpt: '가'.repeat(61) }], [{ title: '가방', excerpt: '010-0000-0000' }], Array(4).fill({ title: '가방', excerpt: '좋다' })].map((evidence) => ({ ...input, evidence })),
+    ...['일기', ['일기'], [{ title: '가방' }], [{ title: '가방', excerpt: '가'.repeat(201) }], [{ title: '가방', excerpt: '010-0000-0000' }], Array(11).fill({ title: '가방', excerpt: '좋다' })].map((evidence) => ({ ...input, evidence })),
   ])
     assert('error' in checkShared(bad), JSON.stringify(bad))
 })

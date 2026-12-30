@@ -82,7 +82,7 @@ try {
     assert.equal(await p.evaluate(() => document.documentElement.scrollWidth), width)
   }
   await p.setViewportSize({ width: 390, height: 844 })
-  await p.reload()
+  await p.goto(p.url())
   // Returning visitors also start at home, with their world kept.
   await see('지갑 서기의 접수처')
   assert.equal(JSON.parse(await raw()).world, 'inner')

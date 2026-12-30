@@ -2,40 +2,15 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createInitialData } from './sample-data'
-import type { AppData, Category, WorldId } from './types'
+import type { AppData, WorldId } from './types'
 import type { Mode } from '../ai/contracts'
 import type { Provider } from '../auth/server'
 import { dropDrafts } from './drafts'
+import { readScreen, writeScreen } from './screen'
 import { openStorage } from './storage'
+import type { CourtTab, DexTab, DiaryFilter, StackEntry, TabName, View } from './view'
 
-export type TabName = 'home' | 'court' | 'diary' | 'dex'
-export type CourtTab = 'live' | 'mine' | 'joined'
-export type DiaryFilter = 'all' | 'bought' | 'skipped'
-export type DexTab = 'space' | 'records'
-
-export type View =
-  | { name: 'world' }
-  | { name: 'worldHome' }
-  | { name: TabName }
-  | { name: 'trial'; id: string }
-  | { name: 'newTrial' }
-  | { name: 'trialEdit'; id: string }
-  | { name: 'diaryEdit'; id?: string }
-  | { name: 'diaryDetail'; id: string; focusRetro?: boolean }
-  | { name: 'category'; category: Category }
-  | { name: 'criterionEdit'; id: string }
-  | { name: 'museum' }
-  | { name: 'criterion'; diaryId: string; question?: string }
-  | { name: 'exampleTour' }
-  | { name: 'settings' }
-  | { name: 'dress' }
-  | { name: 'guestbook' }
-  | { name: 'account'; result?: 'done' | 'failed' }
-
-interface StackEntry {
-  view: View
-  scrollY: number
-}
+export type { CourtTab, DexTab, DiaryFilter, StackEntry, TabName, View } from './view'
 
 interface MulContext {
   mode: Mode
@@ -106,6 +81,16 @@ export function MulProvider({
           { view: { name: 'home' }, scrollY: 0 },
           { view: { name: 'account', result }, scrollY: 0 },
         ])
+      } else {
+        const screen = readScreen(session.data)
+        if (screen) {
+          setStack(screen.stack)
+          setCourtTab(screen.courtTab)
+          setDiaryFilter(screen.diaryFilter)
+          setDexTab(screen.dexTab)
+          // Restores the scroll position once the screen is drawn.
+          setNavKey((k) => k + 1)
+        }
       }
       setStorageError('')
     } catch {
@@ -117,6 +102,26 @@ export function MulProvider({
     }
     setReady(true)
   }, [])
+
+  useEffect(() => {
+    if (!ready || readFailed) return
+    const save = (top?: number) =>
+      writeScreen({
+        stack: top === undefined ? stack : [...stack.slice(0, -1), { ...stack[stack.length - 1], scrollY: top }],
+        courtTab,
+        diaryFilter,
+        dexTab,
+      })
+    save()
+    const leave = () => save(window.scrollY)
+    const hide = () => document.visibilityState === 'hidden' && leave()
+    window.addEventListener('pagehide', leave)
+    document.addEventListener('visibilitychange', hide)
+    return () => {
+      window.removeEventListener('pagehide', leave)
+      document.removeEventListener('visibilitychange', hide)
+    }
+  }, [ready, readFailed, stack, courtTab, diaryFilter, dexTab])
 
   const isCurrent = useCallback(() => storage.current?.isCurrent() ?? false, [])
 

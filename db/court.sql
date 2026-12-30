@@ -13,9 +13,11 @@ create table if not exists shared_trials (
   reviewed boolean not null default false,
   created_at timestamptz not null default now()
 );
--- [{ title, excerpt }], at most three
-alter table shared_trials add column if not exists evidence jsonb not null default '[]'
-  check (jsonb_typeof(evidence) = 'array' and jsonb_array_length(evidence) <= 3 and length(evidence::text) < 2000);
+-- [{ title, excerpt }], at most ten. The check is replaced on every run so that a new limit reaches an existing table.
+alter table shared_trials add column if not exists evidence jsonb not null default '[]';
+alter table shared_trials drop constraint if exists shared_trials_evidence_check;
+alter table shared_trials add constraint shared_trials_evidence_check
+  check (jsonb_typeof(evidence) = 'array' and jsonb_array_length(evidence) <= 10 and length(evidence::text) < 8000);
 create index if not exists shared_trials_created_at on shared_trials (created_at desc);
 create index if not exists shared_trials_owner on shared_trials (owner_hash, created_at desc);
 

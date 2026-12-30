@@ -47,8 +47,8 @@ export const COMMENTS_PER_DAY = 30
 export const REPORTS_PER_DAY = 20
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
-export const EVIDENCE_LIMIT = 3
-export const EXCERPT_LIMIT = 60
+export const EVIDENCE_LIMIT = 10
+export const EXCERPT_LIMIT = 200
 
 // Keeps the title and the picked line. The diary's id and the rest of its text stay in the browser.
 export function checkEvidence(raw: unknown): { evidence: SharedEvidence[] } | { error: string } {

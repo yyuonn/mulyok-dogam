@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
-import { evidenceKey, evidenceShown } from '@/lib/ai/prepare'
+import { evidenceKey, evidenceShown, groupEvidence } from '@/lib/ai/prepare'
 import { fetchShared, publish, readShared, sendChange, sendVote, unpublish } from '@/lib/court/client'
 import { checkShared, type SharedEvidence, type SharedTrial } from '@/lib/court/rules'
 import { linkShared, markSharedDecision, markSharedEvidence } from '@/lib/mul/actions'
@@ -18,13 +18,27 @@ import { ReportButton, SharedComments } from './shared-comments'
 const evidencePending = (data: AppData, t: Trial) =>
   !!t.sharedId && t.sharedEvidence !== undefined && t.sharedEvidence !== evidenceKey(data, t)
 
-export function EvidenceQuotes({ items }: { items: SharedEvidence[] }) {
-  return items.map(({ title, excerpt }, i) => (
-    <figure key={i} className="mt-1 border-l-2 border-primary pl-3 text-[15px] leading-relaxed wrap-anywhere">
-      <figcaption className="text-sm font-bold">증거 · {title} 일기</figcaption>
-      <blockquote>“{excerpt}”</blockquote>
-    </figure>
-  ))
+// In the list, longer evidence starts folded so that one trial does not push the others away.
+export function EvidenceQuotes({ items, fold }: { items: SharedEvidence[]; fold?: boolean }) {
+  const [all, setAll] = useState(!fold)
+  const shown = all ? items : items.slice(0, 3)
+  return (
+    <>
+      {groupEvidence(shown).map(({ title, lines }) => (
+        <figure key={title} className="mt-1 border-l-2 border-primary pl-3 text-[15px] leading-relaxed wrap-anywhere">
+          <figcaption className="text-sm font-bold">증거 · {title} 일기</figcaption>
+          {lines.map((line) => (
+            <blockquote key={line}>“{line}”</blockquote>
+          ))}
+        </figure>
+      ))}
+      {shown.length < items.length && (
+        <PaperButton variant="quiet" className="self-start px-0" onClick={() => setAll(true)}>
+          증거 {items.length - shown.length}개 더 보기
+        </PaperButton>
+      )}
+    </>
+  )
 }
 
 // Sends decisions and evidence changed on published trials. A failed send is tried again on the next screen.
@@ -354,7 +368,7 @@ function SharedRow({
           {entry.category} · <span className="tabular-nums">{won(entry.price)}</span>
         </p>
         <p className="text-[15px] leading-relaxed wrap-anywhere">“{entry.worry}”</p>
-        <EvidenceQuotes items={entry.evidence} />
+        <EvidenceQuotes items={entry.evidence} fold />
         {entry.mine &&
           (localId ? (
             <PaperButton variant="quiet" className="self-start" onClick={() => onOpen(localId)}>

@@ -1,3 +1,4 @@
+import { EVIDENCE_LIMIT, EXCERPT_LIMIT } from '../court/rules'
 import { blockedText } from '../guestbook/rules'
 import { savedDiaries } from '../mul/selectors'
 import type { AppData, Diary, Evidence, Trial } from '../mul/types'
@@ -26,15 +27,27 @@ function quote(d: Diary) {
   }
 }
 
-// Lines of one diary that its owner may pick as evidence, starting with the newest note.
+const head = (text: string) => Array.from(text).slice(0, 60).join('')
+
+// Whole sentences of one diary that its owner may pick as evidence, starting with the newest note.
 export function excerpts(d: Diary): string[] {
-  const whole = quote(d)?.excerpt
   const lines = [d.retros.at(-1)?.text ?? '', d.review, d.body]
     .flatMap((text) => (text ?? '').split(/(?<=[.!?…])\s+|\n+/))
     .map((line) => line.trim())
     .filter((line) => line && !sensitive(line) && !blockedText(line))
-    .map((line) => Array.from(line).slice(0, 60).join(''))
-  return [...new Set([...(whole ? [whole] : []), ...lines])].slice(0, 10)
+    .flatMap((line) => {
+      const chars = Array.from(line)
+      return Array.from({ length: Math.ceil(chars.length / EXCERPT_LIMIT) }, (_, i) =>
+        chars.slice(i * EXCERPT_LIMIT, (i + 1) * EXCERPT_LIMIT).join('').trim(),
+      )
+    })
+  return [...new Set(lines.filter(Boolean))]
+}
+
+// The AI witness quotes the first 60 characters, and so did lines picked before whole sentences were offered.
+function fromDiary(d: Diary, excerpt: string) {
+  const lines = excerpts(d)
+  return lines.includes(excerpt) || quote(d)?.excerpt === excerpt || lines.some((line) => head(line) === excerpt)
 }
 
 // Diaries that can be offered as evidence on this trial, newest first.
@@ -85,9 +98,9 @@ export function validEvidence(data: AppData, items: Evidence[]): Evidence[] {
   return items
     .filter((item) => {
       const diary = data.diaries.find((d) => d.id === item.diaryId && !d.draft)
-      return diary && diary.title === item.title && excerpts(diary).includes(item.excerpt)
+      return diary && diary.title === item.title && fromDiary(diary, item.excerpt)
     })
-    .slice(0, 3)
+    .slice(0, EVIDENCE_LIMIT)
 }
 
 // What others may see of it, and the form in which a trial remembers what they already see.
@@ -109,15 +122,30 @@ export function submitEvidence(data: AppData, trialId: string, item: Evidence): 
   return next === base ? data : next
 }
 
+// Replaces everything submitted with the lines the owner has just confirmed.
+export function replaceEvidence(data: AppData, trialId: string, items: Evidence[]): AppData {
+  const trial = data.trials.find((t) => t.id === trialId && t.owner === 'me' && t.visibility !== 'private' && !t.decision)
+  if (!trial || publicEvidence(data, { ...trial, evidence: items }).length !== items.length) return data
+  const next = { ...trial, evidence: items, ...(trial.sharedId && { sharedEvidence: trial.sharedEvidence ?? '[]' }) }
+  return { ...data, trials: data.trials.map((t) => (t === trial ? next : t)) }
+}
+
+// Lines of one diary are shown together under its title.
+export function groupEvidence(items: Pick<Evidence, 'title' | 'excerpt'>[]) {
+  const groups = new Map<string, string[]>()
+  for (const { title, excerpt } of items) groups.set(title, [...(groups.get(title) ?? []), excerpt])
+  return [...groups].map(([title, lines]) => ({ title, lines }))
+}
+
 export function setEvidence(data: AppData, trialId: string, item: Evidence, publish: boolean): AppData {
   const trial = data.trials.find((t) => t.id === trialId && t.owner === 'me' && t.visibility !== 'private')
   if (!trial) return data
-  const rest = publicEvidence(data, trial).filter((e) => e.diaryId !== item.diaryId)
+  const rest = publicEvidence(data, trial).filter((e) => e.diaryId !== item.diaryId || e.excerpt !== item.excerpt)
   const evidence = publish ? [...rest, item] : rest
   if (
     publish &&
     (trial.decision ||
-      evidence.length > 3 ||
+      evidence.length > EVIDENCE_LIMIT ||
       publicEvidence(data, { ...trial, evidence }).length !== evidence.length)
   )
     return data

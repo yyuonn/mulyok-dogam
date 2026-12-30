@@ -3,7 +3,7 @@
 import { useRef, useState } from 'react'
 import { DraftBar, useDraft, useKeepDraft } from '../draft'
 import { editTrial, hideContext, keepsEvidence, postTrial } from '@/lib/mul/actions'
-import { publicEvidence, submitEvidence, validEvidence } from '@/lib/ai/prepare'
+import { groupEvidence, publicEvidence, replaceEvidence, validEvidence } from '@/lib/ai/prepare'
 import { formatDate, parsePrice, uid, won } from '@/lib/mul/format'
 import { CATEGORIES } from '@/lib/mul/sample-data'
 import { memoFor, type Memo } from '@/lib/mul/selectors'
@@ -140,7 +140,7 @@ function TrialForm({ editId, onReset }: { editId?: string; onReset: () => void }
       return
     }
     const id = uid('t')
-    if (!update((d) => evidence.reduce((all, item) => submitEvidence(all, id, item), postTrial(d, id, input)))) return
+    if (!update((d) => replaceEvidence(postTrial(d, id, input), id, evidence))) return
     clear()
     replace({ name: 'trial', id })
   }
@@ -243,26 +243,7 @@ function TrialForm({ editId, onReset }: { editId?: string; onReset: () => void }
 
       {!source && !isPrivate && (
         <section aria-label="증거">
-          <EvidencePicker
-            heading="h3"
-            action={(item) => {
-              const on = chosen.some((e) => e.diaryId === item.diaryId && e.excerpt === item.excerpt)
-              // One line per diary, so another line of the same diary takes its place.
-              const rest = chosen.filter((e) => e.diaryId !== item.diaryId)
-              if (!on && rest.length >= 3)
-                return <p className="text-sm">증거는 3개까지 붙일 수 있어요. 하나를 빼고 다시 골라 주세요.</p>
-              return (
-                <PaperButton
-                  block
-                  variant={on ? 'primary' : 'outline'}
-                  aria-pressed={on}
-                  onClick={() => setPicked(on ? rest : [...rest, item])}
-                >
-                  {on ? '✓ 붙였어요 · 누르면 빼요' : '증거로 붙이기'}
-                </PaperButton>
-              )
-            }}
-          />
+          <EvidencePicker heading="h3" picked={chosen} onChange={setPicked} />
           {chosen.length > 0 && (
             <p role="status" className="mt-3 text-sm font-bold">
               증거 {chosen.length}개를 붙였어요. 아래 공개 카드 미리보기에서 볼 수 있어요.
@@ -451,10 +432,12 @@ export function FriendPreview({
       <p className="text-[15px] leading-relaxed text-pretty">
         {worry ? `“${worry}”` : '고민 한 줄이 여기에 보여요.'}
       </p>
-      {evidence.map(({ title, excerpt }, i) => (
-        <figure key={i} className="border-t border-dashed border-border pt-3">
+      {groupEvidence(evidence).map(({ title, lines }) => (
+        <figure key={title} className="border-t border-dashed border-border pt-3 wrap-anywhere">
           <figcaption className="text-sm font-bold">제출한 증거 · {title}</figcaption>
-          <blockquote className="mt-1 whitespace-pre-wrap">“{excerpt}”</blockquote>
+          {lines.map((line) => (
+            <blockquote key={line} className="mt-1 whitespace-pre-wrap">“{line}”</blockquote>
+          ))}
         </figure>
       ))}
       {items.length > 0 && (
