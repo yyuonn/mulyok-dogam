@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { checkShared, type SharedTrial } from '../lib/court/rules'
 import { courtStore } from '../lib/court/database'
-import { decideShared, listShared, publishShared, readShared, removeShared, voteShared, type CourtStore } from '../lib/court/server'
+import { addComment, decideShared, listComments, listShared, publishShared, readShared, removeComment, removeShared, reportShared, voteShared, type CourtStore } from '../lib/court/server'
 import { decideTrial, editTrial, linkShared, markSharedDecision, postTrial } from '../lib/mul/actions'
 import { restore } from '../lib/mul/storage'
 import { fresh } from './fixtures'
@@ -40,10 +40,14 @@ test('공개할 고민은 정해진 네 항목만 남기고 연락처와 잘못�
 
 test('재판소 서버는 원문 열쇠를 저장소에 넘기지 않고 잘못된 요청을 막는다', async () => {
   const seen: unknown[] = []
-  const entry: SharedTrial = { ...input, id: ID, decision: null, createdAt: '2026-12-30T00:00:00.000Z', mine: true, buy: 0, wait: 0, myVote: null }
+  const entry: SharedTrial = { ...input, id: ID, decision: null, createdAt: '2026-12-30T00:00:00.000Z', mine: true, buy: 0, wait: 0, myVote: null, comments: 0, hidden: false, reported: false }
   const store: CourtStore = {
     read: async () => null,
     vote: async (voter) => (seen.push(voter), 'closed'),
+    comments: async (viewer) => (seen.push(viewer), null),
+    addComment: async (author, _, message) => (seen.push(author, message), 'wait'),
+    removeComment: async (author) => (seen.push(author), 'denied'),
+    report: async (reporter, _, comment) => (seen.push(reporter, comment), 'done'),
     list: async (owner) => (seen.push(owner), [entry]),
     add: async (owner, value) => (seen.push(owner, value), entry),
     decide: async (owner) => (seen.push(owner), 'denied'),
@@ -65,7 +69,24 @@ test('재판소 서버는 원문 열쇠를 저장소에 넘기지 않고 잘못�
   for (const [body, key, id] of [[{ vote: 'x' }, A, ID], [{ vote: ['buy'] }, A, ID], [{ vote: 'buy' }, null, ID], [{ vote: 'buy' }, A, 'x']] as const)
     assert.equal((await voteShared(store, request('PUT', body, key), id)).status, 400)
   assert.equal((await voteShared(store, request('PUT', { vote: 'buy' }, A, { origin: 'https://example.org' }), ID)).status, 403)
+  const say = (body: unknown, key: string | null = A, headers = {}) => addComment(store, request('POST', body, key, headers), ID)
+  const flag = (body: unknown, key: string | null = A, headers = {}) => reportShared(store, request('POST', body, key, headers), ID)
+  const foreign = { origin: 'https://example.org' }
+  for (const body of [{}, { message: ' ' }, { message: 1 }, { message: '가'.repeat(121) }, { message: 'www.a.b' }, { message: '010 0000 0000' }])
+    assert.equal((await say(body)).status, 400)
+  for (const body of [{}, null, { comment: 1 }, { comment: 'x' }]) assert.equal((await flag(body)).status, 400)
+  for (const res of [say({ message: '좋아요' }, null), flag({ comment: null }, null), listComments(store, request('GET'), 'x'), removeComment(store, request('DELETE'), ID, 'x')])
+    assert.equal((await res).status, 400)
+  for (const res of [say({ message: '좋아요' }, A, foreign), flag({ comment: null }, A, foreign), removeComment(store, request('DELETE', undefined, A, foreign), ID, ID)])
+    assert.equal((await res).status, 403)
   assert.deepEqual(seen, [])
+  assert.equal((await say({ message: ' 한 번\n써 봐 ' })).status, 429)
+  assert.equal(seen[1], '한 번 써 봐')
+  assert.equal((await flag({ comment: null })).status, 200)
+  assert.equal((await removeComment(store, request('DELETE'), ID, ID)).status, 403)
+  assert.equal((await listComments(store, request('GET'), ID)).status, 404)
+  assert(!JSON.stringify(seen).includes(A))
+  seen.length = 0
   assert.equal((await publishShared(store, request('POST', { ...input, secret: 1 }))).status, 201)
   assert.deepEqual(seen[1], input)
   assert.equal((await decideShared(store, request('PATCH', { decision: 'bought' }, B), ID)).status, 403)

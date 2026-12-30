@@ -1,5 +1,5 @@
 import type { Decision, Vote } from '../mul/types'
-import { UUID, type SharedInput, type SharedTrial } from './rules'
+import { UUID, type SharedComment, type SharedInput, type SharedTrial } from './rules'
 
 // Proves which published trials belong to this browser. It is separate from the records,
 // so published trials can still be deleted after the records are reset.
@@ -79,4 +79,29 @@ export async function sendVote(id: string, vote: Vote): Promise<SharedTrial | 'm
   const res = await call('/' + id + '/vote', 'PUT', { vote }, true)
   if (res?.ok) return (await res.json()).entry
   return res?.status === 404 ? 'missing' : res?.status === 409 ? 'closed' : 'failed'
+}
+
+export async function fetchComments(trial: string): Promise<SharedComment[] | null> {
+  const res = await call(`/${trial}/comments`, 'GET')
+  return res?.ok ? (await res.json()).entries : null
+}
+
+export async function sendComment(
+  trial: string,
+  message: string,
+): Promise<SharedComment | 'missing' | 'closed' | 'wait' | 'failed'> {
+  const res = await call(`/${trial}/comments`, 'POST', { message }, true)
+  if (res?.ok) return (await res.json()).entry
+  return res?.status === 404 ? 'missing' : res?.status === 409 ? 'closed' : res?.status === 429 ? 'wait' : 'failed'
+}
+
+export async function deleteComment(trial: string, id: string): Promise<boolean> {
+  const res = await call(`/${trial}/comments/${id}`, 'DELETE')
+  return !!res && (res.ok || res.status === 404)
+}
+
+export async function sendReport(trial: string, comment: string | null): Promise<'done' | 'wait' | 'failed'> {
+  const res = await call(`/${trial}/report`, 'POST', { comment }, true)
+  // Something already deleted needs no report.
+  return res?.ok || res?.status === 404 ? 'done' : res?.status === 429 ? 'wait' : 'failed'
 }

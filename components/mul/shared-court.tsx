@@ -11,6 +11,7 @@ import type { Trial, Vote } from '@/lib/mul/types'
 import { Tally, VoteButtons } from './case-sheet'
 import { ItemArt } from './item-art'
 import { ExampleTag, PaperButton, Stamp } from './primitives'
+import { ReportButton, SharedComments } from './shared-comments'
 
 // Sends decisions made on published trials. A failed send is tried again on the next screen.
 export function SharedSync() {
@@ -105,8 +106,10 @@ export function SharePanel({ trial }: { trial: Trial }) {
             <p className="text-sm text-muted-foreground">투표 결과를 아직 불러오지 못했어요.</p>
           )}
           <PaperButton variant="quiet" className="px-0" onClick={() => void load()}>
-            투표 새로 보기
+            투표와 의견 새로 보기
           </PaperButton>
+          {votes?.hidden && <p className="text-sm font-bold">신고가 쌓여 다른 사람에게는 보이지 않아요. 직접 삭제할 수 있어요.</p>}
+          {votes && <SharedComments entry={votes} onClosed={() => void load()} />}
         </div>
       )}
       <PaperButton
@@ -129,7 +132,7 @@ export function SharePanel({ trial }: { trial: Trial }) {
         </h2>
         <div className="my-4 flex flex-col gap-3 text-[15px] leading-relaxed">
           {trial.sharedId ? (
-            <p>재판소에서 이 고민과 받은 투표가 바로 삭제돼요. 내 재판과 일기는 그대로 남아요.</p>
+            <p>재판소에서 이 고민과 받은 투표, 의견이 바로 삭제돼요. 내 재판과 일기는 그대로 남아요.</p>
           ) : (
             <>
               <div className="rounded-xl bg-muted px-3 py-2">
@@ -268,6 +271,12 @@ function SharedRow({
     else setFailed(true)
   }
 
+  async function refresh(text: string) {
+    const latest = await readShared(entry.id)
+    if (typeof latest === 'object') onChanged(latest)
+    setNotice(text)
+  }
+
   async function vote(v: Vote) {
     if (voting.current || entry.myVote === v) return
     voting.current = true
@@ -275,11 +284,8 @@ function SharedRow({
     const result = await sendVote(entry.id, v)
     if (typeof result === 'object') onChanged(result)
     else if (result === 'missing') setNotice('올린 사람이 삭제한 고민이에요.')
-    else if (result === 'closed') {
-      const latest = await readShared(entry.id)
-      if (typeof latest === 'object') onChanged(latest)
-      setNotice('투표를 받지 않는 고민이에요. 방금 결정이 났을 수 있어요.')
-    } else setNotice('투표하지 못했어요. 잠시 뒤에 다시 눌러 주세요.')
+    else if (result === 'closed') await refresh('투표를 받지 않는 고민이에요. 방금 결정이 났을 수 있어요.')
+    else setNotice('투표하지 못했어요. 잠시 뒤에 다시 눌러 주세요.')
     voting.current = false
   }
 
@@ -344,9 +350,12 @@ function SharedRow({
           </p>
         )}
         {showTally && <Tally buy={entry.buy} wait={entry.wait} hideRatio={!(entry.buy + entry.wait)} />}
+        {entry.hidden && <p className="text-sm font-bold">신고가 쌓여 다른 사람에게는 보이지 않아요. 직접 삭제할 수 있어요.</p>}
         <p role="status" className="text-sm font-bold empty:hidden">
           {notice}
         </p>
+        <SharedComments entry={entry} onClosed={(text) => void refresh(text)} />
+        {!entry.mine && <ReportButton trial={entry.id} reported={entry.reported} />}
       </div>
     </li>
   )

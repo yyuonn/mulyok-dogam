@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { readBody } from '../ai/server'
 import { reply, sameOrigin } from '../guestbook/server'
 import type { Decision, Vote } from '../mul/types'
-import { checkShared, UUID, type SharedInput, type SharedTrial } from './rules'
+import { checkComment, checkShared, UUID, type SharedComment, type SharedInput, type SharedTrial } from './rules'
 
 export type Change = 'done' | 'denied' | 'missing'
 
@@ -16,6 +16,11 @@ export interface CourtStore {
   remove(owner: string, id: string): Promise<Change>
   // 'closed' covers decided trials and moments when everyone together votes too fast.
   vote(voter: string, id: string, vote: Vote): Promise<SharedTrial | 'denied' | 'missing' | 'closed'>
+  comments(viewer: string | null, trial: string): Promise<SharedComment[] | null>
+  addComment(author: string, trial: string, message: string): Promise<SharedComment | 'missing' | 'closed' | 'wait'>
+  removeComment(author: string, trial: string, id: string): Promise<Change>
+  // Without a comment id the trial itself is reported.
+  report(reporter: string, trial: string, comment: string | null): Promise<Change | 'wait'>
 }
 
 export const KEY_HEADER = 'x-mulyok-key'
@@ -35,8 +40,10 @@ async function guarded(name: string, store: CourtStore | null, run: (store: Cour
   }
 }
 
-const changed = (result: Change) =>
-  result === 'done' ? reply(200, { ok: true }) : reply(result === 'denied' ? 403 : 404, { error: result })
+const STATUS = { denied: 403, missing: 404, closed: 409, wait: 429 }
+
+const changed = (result: Change | 'wait') =>
+  result === 'done' ? reply(200, { ok: true }) : reply(STATUS[result], { error: result })
 
 const isJson = (req: Request) => req.headers.get('content-type')?.split(';')[0] === 'application/json'
 
@@ -63,7 +70,7 @@ export async function voteShared(store: CourtStore | null, req: Request, id: str
   return guarded('vote', store, async (s) => {
     const result = await s.vote(voter, id, vote)
     if (typeof result === 'object') return reply(200, { entry: result })
-    return reply({ denied: 403, missing: 404, closed: 409 }[result], { error: result })
+    return reply(STATUS[result], { error: result })
   })
 }
 
@@ -93,4 +100,42 @@ export async function removeShared(store: CourtStore | null, req: Request, id: s
   const owner = ownerOf(req)
   if (!owner || !UUID.test(id)) return reply(400, { error: 'invalid' })
   return guarded('remove', store, async (s) => changed(await s.remove(owner, id)))
+}
+
+export async function listComments(store: CourtStore | null, req: Request, trial: string) {
+  if (!UUID.test(trial)) return reply(400, { error: 'invalid' })
+  return guarded('comments', store, async (s) => {
+    const entries = await s.comments(ownerOf(req), trial)
+    return entries ? reply(200, { entries }) : reply(404, { error: 'missing' })
+  })
+}
+
+export async function addComment(store: CourtStore | null, req: Request, trial: string) {
+  if (!sameOrigin(req)) return reply(403, { error: 'origin' })
+  if (!isJson(req)) return reply(415, { error: 'type' })
+  const author = ownerOf(req)
+  const checked = checkComment((await readBody(req).catch(() => null))?.message)
+  if (!author || !UUID.test(trial) || 'error' in checked) return reply(400, { error: 'invalid' })
+  return guarded('comment', store, async (s) => {
+    const result = await s.addComment(author, trial, checked.message)
+    return typeof result === 'object' ? reply(201, { entry: result }) : reply(STATUS[result], { error: result })
+  })
+}
+
+export async function removeComment(store: CourtStore | null, req: Request, trial: string, id: string) {
+  if (!sameOrigin(req)) return reply(403, { error: 'origin' })
+  const author = ownerOf(req)
+  if (!author || !UUID.test(trial) || !UUID.test(id)) return reply(400, { error: 'invalid' })
+  return guarded('uncomment', store, async (s) => changed(await s.removeComment(author, trial, id)))
+}
+
+export async function reportShared(store: CourtStore | null, req: Request, trial: string) {
+  if (!sameOrigin(req)) return reply(403, { error: 'origin' })
+  if (!isJson(req)) return reply(415, { error: 'type' })
+  const reporter = ownerOf(req)
+  const comment = (await readBody(req).catch(() => null))?.comment
+  // An explicit null means the trial, so a malformed request never reports the wrong thing.
+  if (!reporter || !UUID.test(trial) || !(comment === null || (typeof comment === 'string' && UUID.test(comment))))
+    return reply(400, { error: 'invalid' })
+  return guarded('report', store, async (s) => changed(await s.report(reporter, trial, comment)))
 }

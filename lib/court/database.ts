@@ -1,5 +1,14 @@
 import { neon } from '@neondatabase/serverless'
-import { SHARED_LIST_LIMIT, SHARED_PER_DAY, VOTES_PER_MINUTE, type SharedTrial } from './rules'
+import {
+  COMMENT_LIST_LIMIT,
+  COMMENTS_PER_DAY,
+  REPORTS_PER_DAY,
+  SHARED_LIST_LIMIT,
+  SHARED_PER_DAY,
+  VOTES_PER_MINUTE,
+  type SharedComment,
+  type SharedTrial,
+} from './rules'
 import type { Change, CourtStore } from './server'
 
 type Row = Record<string, unknown>
@@ -17,6 +26,18 @@ const toTrial = (row: Row): SharedTrial => ({
   buy: Number(row.buy),
   wait: Number(row.wait),
   myVote: (row.my_vote ?? null) as SharedTrial['myVote'],
+  comments: Number(row.comments),
+  hidden: row.hidden === true,
+  reported: row.reported === true,
+})
+
+const toComment = (row: Row): SharedComment => ({
+  id: String(row.id),
+  message: String(row.message),
+  createdAt: new Date(row.created_at as string).toISOString(),
+  mine: row.mine === true,
+  hidden: row.hidden === true,
+  reported: row.reported === true,
 })
 
 export function courtStore(sql: Query): CourtStore {
@@ -28,19 +49,35 @@ export function courtStore(sql: Query): CourtStore {
   async function select(owner: string | null, view: 'all' | 'joined' | 'one', id: string | null = null) {
     const rows = await sql`
       select t.id, title, price, category, worry, decision, t.created_at,
-        coalesce(owner_hash = ${owner}::text, false) as mine, v.buy, v.wait, v.my_vote
+        coalesce(owner_hash = ${owner}::text, false) as mine, v.buy, v.wait, v.my_vote, h.hidden,
+        (select count(*) from shared_comments c
+          where c.trial_id = t.id and not exists (select 1 from shared_hidden x where x.id = c.id)) as comments,
+        exists (select 1 from shared_reports r where r.trial_id = t.id and r.reporter_hash = ${owner}::text) as reported
       from shared_trials t
       cross join lateral (
         select count(*) filter (where vote = 'buy') as buy, count(*) filter (where vote = 'wait') as wait,
           max(vote) filter (where voter_hash = ${owner}::text) as my_vote
         from shared_votes where trial_id = t.id
       ) v
-      where case ${view}::text
+      cross join lateral (select exists (select 1 from shared_hidden x where x.id = t.id) as hidden) h
+      where (not h.hidden or owner_hash = ${owner}::text) and case ${view}::text
         when 'joined' then v.my_vote is not null
         when 'one' then t.id = ${id}::uuid
         else true end
       order by t.created_at desc, t.id limit ${SHARED_LIST_LIMIT}`
     return rows.map(toTrial)
+  }
+  // Authors keep seeing their own hidden comments, marked as hidden.
+  async function selectComments(viewer: string | null, trial: string, only: string | null = null) {
+    const rows = await sql`
+      select c.id, message, c.created_at, coalesce(author_hash = ${viewer}::text, false) as mine, h.hidden,
+        exists (select 1 from shared_reports r where r.comment_id = c.id and r.reporter_hash = ${viewer}::text) as reported
+      from shared_comments c
+      cross join lateral (select exists (select 1 from shared_hidden x where x.id = c.id) as hidden) h
+      where trial_id = ${trial}::uuid and (not h.hidden or author_hash = ${viewer}::text)
+        and (${only}::uuid is null or c.id = ${only}::uuid)
+      order by c.created_at desc, c.id limit ${COMMENT_LIST_LIMIT}`
+    return rows.map(toComment)
   }
   const read = async (owner: string | null, id: string) => (await select(owner, 'one', id))[0] ?? null
   return {
@@ -73,16 +110,70 @@ export function courtStore(sql: Query): CourtStore {
       // The lock keeps a vote from slipping in while the owner is deciding.
       const rows = await sql`
         insert into shared_votes (trial_id, voter_hash, vote)
-        select id, ${voter}::text, ${vote}::text from shared_trials
-        where id = ${id}::uuid and owner_hash <> ${voter}::text and decision is null
+        select t.id, ${voter}::text, ${vote}::text from shared_trials t
+        where t.id = ${id}::uuid and owner_hash <> ${voter}::text and decision is null
+          and not exists (select 1 from shared_hidden x where x.id = t.id)
           and (select count(*) from shared_votes where created_at > now() - interval '1 minute') < ${VOTES_PER_MINUTE}
-        for share
+        for share of t
         on conflict (trial_id, voter_hash) do update set vote = excluded.vote
         returning trial_id`
       const entry = await read(voter, id)
       if (!entry) return 'missing'
       if (rows.length) return entry
       return entry.mine ? 'denied' : 'closed'
+    },
+    async comments(viewer, trial) {
+      if (!(await read(viewer, trial))) return null
+      return selectComments(viewer, trial)
+    },
+    async addComment(author, trial, message) {
+      // A retry after a lost answer returns the comment that was already saved.
+      const same = await sql`
+        select id from shared_comments
+        where trial_id = ${trial}::uuid and author_hash = ${author} and message = ${message} limit 1`
+      const rows = same.length ? same : await sql`
+        insert into shared_comments (trial_id, author_hash, message)
+        select t.id, ${author}::text, ${message}::text from shared_trials t
+        where t.id = ${trial}::uuid and decision is null
+          and not exists (select 1 from shared_hidden x where x.id = t.id)
+          and (select count(*) from shared_comments
+            where author_hash = ${author} and created_at > now() - interval '1 day') < ${COMMENTS_PER_DAY}
+          and (select count(*) from shared_comments where created_at > now() - interval '1 minute') < 30
+        for share of t
+        returning id`
+      if (rows[0]) return (await selectComments(author, trial, String(rows[0].id)))[0] ?? 'missing'
+      const entry = await read(author, trial)
+      if (!entry) return 'missing'
+      return entry.decision || entry.hidden ? 'closed' : 'wait'
+    },
+    async removeComment(author, trial, id) {
+      const rows = await sql`
+        delete from shared_comments
+        where id = ${id}::uuid and trial_id = ${trial}::uuid and author_hash = ${author} returning id`
+      if (rows.length) return 'done'
+      return (await sql`select 1 from shared_comments where id = ${id}::uuid and trial_id = ${trial}::uuid`).length
+        ? 'denied'
+        : 'missing'
+    },
+    async report(reporter, trial, comment) {
+      const [target] = comment
+        ? await sql`
+            select author_hash = ${reporter} as mine from shared_comments
+            where id = ${comment}::uuid and trial_id = ${trial}::uuid`
+        : await sql`select owner_hash = ${reporter} as mine from shared_trials where id = ${trial}::uuid`
+      if (!target) return 'missing'
+      if (target.mine) return 'denied'
+      const trialId = comment ? null : trial
+      const saved = () => sql`
+        select 1 from shared_reports where reporter_hash = ${reporter}
+          and (trial_id = ${trialId}::uuid or comment_id = ${comment}::uuid)`
+      const rows = await sql`
+        insert into shared_reports (trial_id, comment_id, reporter_hash)
+        select ${trialId}::uuid, ${comment}::uuid, ${reporter}::text
+        where (select count(*) from shared_reports
+          where reporter_hash = ${reporter} and created_at > now() - interval '1 day') < ${REPORTS_PER_DAY}
+        on conflict do nothing returning 1`
+      return rows.length || (await saved()).length ? 'done' : 'wait'
     },
     async remove(owner, id) {
       return outcome(await sql`delete from shared_trials where id = ${id}::uuid and owner_hash = ${owner} returning id`, id)
