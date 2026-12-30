@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { inputs, scopeKey, sensitive, validateResult, type Feature, type Input } from '../lib/ai/contracts'
 import { analysisInput, witnessInput } from '../lib/ai/prepare'
+import { AI_TOTAL_PER_DAY, quotaOn, type Quota } from '../lib/ai/quota'
 import { deploymentMode, handleAI, responseSchema } from '../lib/ai/server'
 import { addComment, voteTrial } from '../lib/mul/actions'
 import { openStorage } from '../lib/mul/storage'
@@ -43,6 +44,8 @@ function request(body: unknown, headers: Record<string, string> = {}) {
   })
 }
 
+const ask = (feature: Feature, req: Request, take: Quota = async () => 'ok') => handleAI(feature, req, take)
+
 test('mock routes validate all four outputs and enforce origin, mode and consent', async (t) => {
   const env = process.env
   process.env = { ...env, MULYOK_AI_MODE: 'mock' }
@@ -51,7 +54,7 @@ test('mock routes validate all four outputs and enforce origin, mode and consent
   })
   assert.equal(deploymentMode('example.org'), 'off')
   for (const [feature, input] of Object.entries({ clerk, diary, witness, analysis })) {
-    const res = await handleAI(feature as Feature, request(input))
+    const res = await ask(feature as Feature, request(input))
     assert.equal(res.status, 200, feature)
     assert.equal(res.headers.get('cache-control'), 'no-store')
     assert.ok(validateResult(feature as Feature, input, await res.json()))
@@ -63,10 +66,10 @@ test('mock routes validate all four outputs and enforce origin, mode and consent
     { 'sec-fetch-site': 'cross-site' },
   ]
   for (const headers of invalidHeaders) {
-    assert.equal((await handleAI('diary', request(diary, headers))).status, 403)
+    assert.equal((await ask('diary', request(diary, headers))).status, 403)
   }
   process.env.MULYOK_AI_MODE = 'off'
-  assert.equal((await handleAI('diary', request(diary))).status, 403)
+  assert.equal((await ask('diary', request(diary))).status, 403)
   process.env = { ...env, NODE_ENV: 'production', MULYOK_AI_MODE: '' }
   assert.equal(deploymentMode('localhost:3000'), 'off')
 })
@@ -90,7 +93,7 @@ test('strict allowlists, missing credentials and simulated upstream failures nev
       { status },
     )
   }
-  assert.equal((await handleAI('diary', request(diary))).status, 503)
+  assert.equal((await ask('diary', request(diary))).status, 503)
   process.env.GEMINI_API_KEY = 'dummy-server-only'
   const invalid: [Feature, unknown][] = [
     ['diary', { ...diary, price: 1 }],
@@ -101,7 +104,7 @@ test('strict allowlists, missing credentials and simulated upstream failures nev
     ['witness', { ...witness, candidates: [{ ...witness.candidates[0], id: 1 }] }],
     ['analysis', { ...analysis, categories: analysis.categories.map((c) => ({ ...c, spend: 0 })) }],
   ]
-  for (const [feature, input] of invalid) assert.equal((await handleAI(feature, request(input))).status, 400)
+  for (const [feature, input] of invalid) assert.equal((await ask(feature, request(input))).status, 400)
   assert.equal(calls.length, 0)
   for (const [upstream, expected] of [
     [429, 429],
@@ -110,12 +113,12 @@ test('strict allowlists, missing credentials and simulated upstream failures nev
     [200, 502],
   ]) {
     status = upstream
-    const res = await handleAI('diary', request(diary))
+    const res = await ask('diary', request(diary))
     assert.equal(res.status, expected)
     assert.deepEqual(await res.json(), { error: 'unavailable' })
   }
   answer = { decision: 'bought', draft: '글'.repeat(150) }
-  const response = await handleAI('diary', request(diary))
+  const response = await ask('diary', request(diary))
   assert.deepEqual(await response.json(), answer)
   assert.equal(calls.length, 5)
   for (const call of calls) {
@@ -192,7 +195,7 @@ test('names followed by particles are held back in the browser and at the server
     ['witness', { ...witness, worry: '정수아를 따라 살까?' }],
     ['witness', { ...witness, candidates: [{ ...witness.candidates[0], excerpt: '최유진이 빌려 갔다' }] }],
   ]
-  for (const [feature, body] of bodies) assert.equal((await handleAI(feature, request(body))).status, 400)
+  for (const [feature, body] of bodies) assert.equal((await ask(feature, request(body))).status, 400)
   assert.equal(calls, 0)
 })
 
@@ -288,4 +291,24 @@ test('cache follows source edits and deletion, survives vote, cannot overwrite e
   assert.equal(session.isCurrent(), false)
   assert.throws(() => session.save((d) => d))
   assert.equal(raw, null)
+})
+
+test('실제 AI는 하루 횟수를 넘거나 셀 수 없으면 외부로 보내지 않는다', async (t) => {
+  const old = process.env
+  process.env = { ...old, MULYOK_AI_MODE: 'adult-kr', GEMINI_API_KEY: 'dummy', GEMINI_MODEL: 'gemini-test', DATABASE_URL: '' }
+  t.after(() => (process.env = old))
+  t.mock.method(console, 'warn', () => {})
+  const sent = t.mock.method(globalThis, 'fetch', async () => new Response('', { status: 500 }))
+  const spent = await ask('diary', request(diary), async () => 'spent')
+  assert.deepEqual([spent.status, await spent.json()], [429, { error: 'daily' }])
+  assert.equal((await ask('diary', request(diary), async () => 'invalid')).status, 400)
+  assert.equal((await handleAI('diary', request(diary))).status, 503)
+  assert.equal(sent.mock.callCount(), 0)
+  const values: unknown[] = []
+  const key = '11111111-1111-4111-8111-111111111111'
+  const count = quotaOn(async (_, ...v) => (values.push(...v), [{ used: 1 }]))
+  assert.equal(await count(key), 'ok')
+  assert.equal(await count('x'), 'invalid')
+  assert.equal(await count(null), 'invalid')
+  assert(!values.includes(key) && values.includes(AI_TOTAL_PER_DAY))
 })

@@ -1,7 +1,9 @@
 'use client'
 
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { browserKey } from '@/lib/court/client'
 import {
+  AI_PER_DAY,
   features,
   inputs,
   labels,
@@ -21,9 +23,17 @@ const mockNote = '모의 검수 · 이 앱의 테스트 서버에서 예시를 �
 
 export function AiSettings() {
   const { mode, data, update } = useMul()
-  if (mode === 'off') return null
+  const [asking, setAsking] = useState(false)
   const { aiEnabled, permissions } = data.settings
+  if (mode === 'off') return null
   const allowed = Object.keys(permissions).filter((k) => permissions[k])
+  const enable = (on: boolean) => {
+    setAsking(false)
+    update((d) => ({
+      ...d,
+      settings: { aiEnabled: on, permissions: on ? d.settings.permissions : {} },
+    }))
+  }
   return (
     <section className="flex flex-col gap-3 border-y border-border py-5" aria-labelledby="ai-settings">
       <h2 id="ai-settings" className="text-xl font-black">
@@ -36,13 +46,22 @@ export function AiSettings() {
         id="use-ai"
         label="AI 기능 사용"
         checked={aiEnabled}
-        onChange={(on) =>
-          update((d) => ({
-            ...d,
-            settings: { aiEnabled: on, permissions: on ? d.settings.permissions : {} },
-          }))
-        }
+        onChange={(on) => (on && mode !== 'mock' ? setAsking(true) : enable(on))}
       />
+      {asking && !aiEnabled && (
+        <div role="group" aria-labelledby="ai-age" className="flex flex-col gap-3 rounded-2xl bg-muted px-4 py-3 break-keep">
+          <h3 id="ai-age" className="font-black">
+            만 18세 이상인가요?
+          </h3>
+          <p className="text-sm leading-relaxed">AI 기능은 국내 만 18세 이상만 쓸 수 있어요. 다른 기능은 나이와 상관없이 쓸 수 있어요.</p>
+          <div className="grid grid-cols-2 gap-2">
+            <PaperButton variant="outline" onClick={() => setAsking(false)}>
+              아니요
+            </PaperButton>
+            <PaperButton onClick={() => enable(true)}>네, 맞아요</PaperButton>
+          </div>
+        </div>
+      )}
       <p className="text-sm text-muted-foreground">
         기능을 켜도 직접 요청하기 전에는 전송하지 않아요. 끄면 허용 내역과 AI 결과가 지워지고 일기와 기준은
         남아요.
@@ -50,6 +69,11 @@ export function AiSettings() {
       {aiEnabled && (
         <>
           <p className="text-sm">{notice}</p>
+          {mode !== 'mock' && (
+            <p className="text-sm">
+              하루 {AI_PER_DAY}번까지 요청할 수 있어요. 횟수를 세려고 이 브라우저의 구분값과 횟수만 서버에 잠시 저장해요.
+            </p>
+          )}
           <h3 className="font-bold">항상 허용한 항목</h3>
           {!allowed.length && <p className="text-sm text-muted-foreground">아직 허용한 항목이 없어요.</p>}
           {allowed.map((key) => {
@@ -212,6 +236,7 @@ function RequestControl<F extends Feature>({
           'content-type': 'application/json',
           'x-mulyok-mode': mode,
           'x-mulyok-consent': 'approved',
+          ...(mode !== 'mock' && { 'x-mulyok-key': browserKey(true) ?? '' }),
           ...(mode === 'mock' && writer
             ? { 'x-mulyok-demo-version': String(WRITER_LIMIT - remaining + 1) }
             : {}),
@@ -221,7 +246,9 @@ function RequestControl<F extends Feature>({
       if (!response.ok) {
         const reason =
           response.status === 429
-            ? '요청 한도에 도달했어요.'
+            ? (await response.json().catch(() => null))?.error === 'daily'
+              ? '오늘 쓸 수 있는 AI 횟수를 모두 썼어요. 내일 다시 쓸 수 있어요.'
+              : '요청 한도에 도달했어요.'
             : response.status === 504
               ? '응답 시간이 초과됐어요.'
               : response.status === 503

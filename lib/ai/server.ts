@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { profile } from './profile'
+import { quota, type Quota } from './quota'
 import { inputs, outputs, validateResult, type Feature, type Input, type Mode } from './contracts'
 
 export function deploymentMode(host: string | null): Mode {
@@ -106,7 +107,7 @@ export async function readBody(req: Request) {
   return JSON.parse(body + decoder.decode())
 }
 
-export async function handleAI(feature: Feature, req: Request) {
+export async function handleAI(feature: Feature, req: Request, take: Quota = quota) {
   const host = req.headers.get('host')
   const mode = deploymentMode(host)
   if (
@@ -133,6 +134,14 @@ export async function handleAI(feature: Feature, req: Request) {
   const key = process.env.GEMINI_API_KEY?.trim()
   const model = process.env.GEMINI_MODEL?.trim()
   if (!key || !model || !/^gemini-[a-zA-Z0-9.-]+$/.test(model)) return failure(503)
+  try {
+    const allowed = await take(req.headers.get('x-mulyok-key'))
+    if (allowed === 'invalid') return failure(400)
+    if (allowed === 'spent') return reply(429, { error: 'daily' })
+  } catch {
+    console.warn('[ai] quota unavailable', feature)
+    return failure(503)
+  }
   // Logs hold only the feature, model, status and length: never keys, requests or responses.
   const timeout = AbortSignal.timeout(30000)
   try {

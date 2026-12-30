@@ -224,3 +224,6 @@ export const labels: Record<string, string> = {
 export function scopeKey(mode: Mode, feature: Feature, input: Input<Feature>) {
   return [mode, feature, Object.keys(input).sort().join(',')].join(':')
 }
+
+// Requests one browser may send to Gemini in a day.
+export const AI_PER_DAY = 10

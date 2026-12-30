@@ -5,7 +5,7 @@ import { UUID, type SharedComment, type SharedInput, type SharedTrial } from './
 // so published trials can still be deleted after the records are reset.
 const KEY = 'mulyok-dogam:court-key'
 
-function browserKey(create = false) {
+export function browserKey(create = false) {
   try {
     const saved = localStorage.getItem(KEY)
     if (saved && UUID.test(saved)) return saved
