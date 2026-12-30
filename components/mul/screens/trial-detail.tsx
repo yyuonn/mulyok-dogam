@@ -2,7 +2,7 @@
 
 import { useCallback, useState } from 'react'
 import { decideTrial } from '@/lib/mul/actions'
-import { uid } from '@/lib/mul/format'
+import { formatDate, uid } from '@/lib/mul/format'
 import { voteCounts } from '@/lib/mul/selectors'
 import { ClerkPanel } from '../ai-panels'
 import { WitnessPanel, EvidencePanel } from '../witness'
@@ -137,6 +137,9 @@ function MyTrial({ trial }: { trial: Trial }) {
       {trial.decision ? (
         <section className="flex flex-col items-center gap-4 border-t border-border pt-5 text-center">
           <Stamp large>{trial.decision === 'bought' ? '구매' : '보류'}</Stamp>
+          {trial.decidedAt && (
+            <p className="text-sm font-bold tabular-nums">결정일 · {formatDate(trial.decidedAt)}</p>
+          )}
           <p className="text-[15px] text-muted-foreground">
             {diary
               ? '판결이 기록됐어요. 사연은 다이어리에 있어요.'

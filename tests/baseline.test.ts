@@ -356,3 +356,35 @@ test('기준 수정과 삭제를 반영하고 일기 작성일보다 최신인 �
   assert.equal(selected(deleteDiary(none,old.id)),'최근 후기')
   assert.equal(memoFor(none,'패션'),null)
 })
+
+test('결정일은 연결 일기의 날짜 수정과 삭제 후에도 유지된다', t => {
+  t.mock.timers.enable({ apis: ['Date'], now: fixedDate })
+  const decided = decideTrial(fresh(), 'bag', 'skipped', 'bag-diary')
+  assert.equal(trial(decided, 'bag').decidedAt, '2026-12-29')
+  const diary = { ...decided.diaries[0], draft: false, feeling: '후련해요' }
+  t.mock.timers.setTime(fixedDate.getTime() + 3 * 86400000)
+  const repeated = decideTrial(decided, 'bag', 'bought', 'again')
+  assert.equal(trial(repeated, 'bag').decidedAt, '2026-12-29')
+  const moved = saveDiary(decided, { ...diary, date: '2026-11-01', decision: 'bought', feeling: '' })
+  assert.equal(moved.diaries[0].date, '2026-11-01')
+  assert.equal(trial(moved, 'bag').decision, 'bought')
+  assert.equal(trial(moved, 'bag').decidedAt, '2026-12-29')
+  const deleted = trial(restore(JSON.stringify(deleteDiary(moved, diary.id))), 'bag')
+  assert.equal(deleted.decision, 'bought')
+  assert.equal(deleted.decidedAt, '2026-12-29')
+})
+
+test('결정일이 없는 기존 기록은 초안을 만든 날로 채우고 알 수 없으면 비워 둔다', t => {
+  t.mock.timers.enable({ apis: ['Date'], now: fixedDate })
+  const decided = decideTrial(fresh(), 'bag', 'skipped', 'bag-diary')
+  const old = {
+    ...decided,
+    trials: decided.trials.map(({ decidedAt: _, ...rest }) => rest),
+    diaries: [{ ...decided.diaries[0], draft: false, date: '2026-11-01' }],
+  }
+  assert.equal(trial(restore(JSON.stringify(old)), 'bag').decidedAt, '2026-12-29')
+  assert.equal(trial(restore(JSON.stringify({ ...old, diaries: [] })), 'bag').decidedAt, undefined)
+  assert.equal(trial(restore(JSON.stringify(old)), 'exhibition').decidedAt, undefined)
+  const broken = { ...decided, trials: decided.trials.map(x => ({ ...x, decidedAt: 'yesterday' })) }
+  assert.throws(() => restore(JSON.stringify(broken)))
+})

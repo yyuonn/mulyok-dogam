@@ -87,6 +87,20 @@ try {
   await fill('diary-worry', '연락처 010-0000-0000')
   await p.getByText(/요청을 보류했어요/).waitFor()
   assert.equal(await text(ask).count(), 0)
+  await fill('diary-worry', '김민수가 사라고 했다')
+  await p.getByText(/요청을 보류했어요/).waitFor()
+  assert.equal(await text(ask).count(), 0)
+  await fill('diary-worry', '강아지가 좋아할까?')
+  await text(ask).waitFor()
+  count(1)
+  const held = await p.evaluate(async () => {
+    const body = JSON.stringify({ product: '컵', decision: 'bought', style: '담백', reason: '김민수가 사라고 했다' })
+    const headers = { 'content-type': 'application/json', 'x-mulyok-consent': 'approved', 'x-mulyok-mode': 'mock' }
+    return (await fetch('/api/ai/diary', { method: 'POST', headers, body })).status
+  })
+  assert.equal(held, 400)
+  requests.pop()
+  count(1)
   await fill('diary-worry', '')
   await click('감성')
   await click(ask)
@@ -252,7 +266,7 @@ try {
   await see('만족도 4 / 5')
   count(11)
   assert.deepEqual(
-    errors.filter((e) => !/^Failed to load resource: .*429/.test(e)),
+    errors.filter((e) => !/^Failed to load resource: .*(400|429)/.test(e)),
     [],
   )
   console.log('P5 consent, request counts, cache, revoke, disable, home and invalid result passed')

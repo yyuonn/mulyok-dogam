@@ -145,6 +145,62 @@ test('sensitive inputs and field-specific grants', () => {
   assert.notEqual(scopeKey('mock', 'diary', diary), scopeKey('adult-kr', 'diary', diary))
 })
 
+// All names are invented.
+const particles = ['이', '가', '은', '는', '을', '를', '도', '만', '의', '이랑', '랑', '하고', '와', '과', '에게', '한테', '께서', '보다', '처럼', '부터', '까지', '네', '야', '아', '라고', '이라고', ' 씨가', '님이']
+
+test('names followed by particles are held back in the browser and at the server', async (t) => {
+  for (const name of ['김민수', '박지훈', '이은지', '정수아', '최유진'])
+    for (const p of particles) {
+      assert(sensitive(name + p + ' 추천했어'), name + p)
+      assert(sensitive('어제 ' + name + p + ' 같이 봤다.'), name + p)
+    }
+  const data = { ...fresh(), diaries: [{ ...ticket(), review: '김민수가 추천한 전시였다.' }] }
+  assert.deepEqual(witnessInput(data, { ...data.trials[0], category: '취미' }, today).input.candidates, [])
+
+  const env = process.env
+  const original = global.fetch
+  t.after(() => {
+    global.fetch = original
+    process.env = env
+  })
+  let calls = 0
+  global.fetch = async () => {
+    calls++
+    return Response.json({})
+  }
+  process.env = { ...env, MULYOK_AI_MODE: 'adult-kr', GEMINI_API_KEY: 'dummy', GEMINI_MODEL: 'gemini-test' }
+  const bodies: [Feature, unknown][] = [
+    ['diary', { ...diary, reason: '김민수가 사라고 했어' }],
+    ['diary', { ...diary, feeling: '박지훈은 부러워했다' }],
+    ['clerk', { ...clerk, comments: ['편해요', '이은지도 샀어요', '더 고민해요'] }],
+    ['witness', { ...witness, worry: '정수아를 따라 살까?' }],
+    ['witness', { ...witness, candidates: [{ ...witness.candidates[0], excerpt: '최유진이 빌려 갔다' }] }],
+  ]
+  for (const [feature, body] of bodies) assert.equal((await handleAI(feature, request(body))).status, 400)
+  assert.equal(calls, 0)
+})
+
+test('everyday words that look like names can still be sent', () => {
+  for (const text of [
+    '강아지가 좋아하는 이미지를 골랐다',
+    '어떤 게 나은지는 모르겠어',
+    '자주 사용하는지도 중요해',
+    '어디에 하는지는 아직 몰라',
+    '한가지만 살까? 오로지 하나를',
+    '이어지는 할인과 지워지는 얼룩',
+    '지정석을 살까 조수석에 둘까',
+    '전자동이 편하지만 유치원에서도 쓸까',
+    '작은 이유지만 하소연을 했다',
+    '안좋아도 버릴 정도는 아니야',
+    '고민이 많아서 신발은 다음에 사지',
+    '정수기가 필요하고 주머니는 작다',
+    '이어폰이 있는데 지하철에서만 쓴다',
+    '한정판이라 우산도 같이 샀다',
+    '전시회가 좋아서 하루를 다 썼다',
+  ])
+    assert(!sensitive(text), text)
+})
+
 test('invalid decision, invented evidence and unmatched candidate numbers are discarded', () => {
   assert.equal(validateResult('diary', diary, { decision: 'skipped', draft: '글'.repeat(155) }), null)
   assert.equal(

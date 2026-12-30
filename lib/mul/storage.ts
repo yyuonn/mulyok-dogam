@@ -63,6 +63,8 @@ export function restore(raw: string | null): AppData {
       return (
         item(t) &&
         string(t.createdAt) &&
+        (t.decidedAt === undefined ||
+          (typeof t.decidedAt === 'string' && /^\d{4}-(0[1-9]|1[0-2])-([0-2]\d|3[01])$/.test(t.decidedAt))) &&
         string(t.art) &&
         Object.hasOwn(ASCII, t.art) &&
         string(t.caseNo) &&
@@ -147,6 +149,12 @@ export function restore(raw: string | null): AppData {
   if (exhibition?.myVote === 'buy' && exhibition.baseBuy === 5) {
     exhibition.baseBuy += 1
     exhibition.myVote = null
+  }
+  // Older records have no decision day. The linked draft was created at that moment, and its date may have been edited.
+  for (const trial of data.trials) {
+    if (trial.owner !== 'me' || !trial.decision || trial.decidedAt) continue
+    const drafted = data.diaries.find((d) => d.trialId === trial.id)?.createdAt
+    if (drafted && drafted > 0 && drafted <= Date.now()) trial.decidedAt = todayISO(new Date(drafted))
   }
   for (const diary of data.diaries) {
     // The single person sticker was split into two.

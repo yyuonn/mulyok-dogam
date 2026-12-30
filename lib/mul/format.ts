@@ -2,8 +2,7 @@ export const won = (n: number) => `${n.toLocaleString('ko-KR')}원`
 
 export const formatDate = (iso: string) => iso.replaceAll('-', '.')
 
-export function todayISO() {
-  const d = new Date()
+export function todayISO(d = new Date()) {
   const m = String(d.getMonth() + 1).padStart(2, '0')
   const day = String(d.getDate()).padStart(2, '0')
   return `${d.getFullYear()}-${m}-${day}`

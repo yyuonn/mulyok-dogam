@@ -56,7 +56,7 @@ export function decideTrial(d: AppData, trialId: string, decision: Decision, dia
     createdAt: Date.now(),
   }
   return {
-    ...mapTrial(d, trialId, (t) => ({ ...t, decision })),
+    ...mapTrial(d, trialId, (t) => ({ ...t, decision, decidedAt: draft.date })),
     diaries: hasDraft ? d.diaries : [draft, ...d.diaries],
   }
 }

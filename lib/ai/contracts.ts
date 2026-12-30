@@ -10,6 +10,15 @@ export const features = {
 export type Feature = keyof typeof features
 export type Mode = 'off' | 'mock' | 'adult-kr'
 
+// A surname, a common given name, then a word end or a particle. Everyday words of the same shape are listed first.
+const fullName = new RegExp(
+  '(?:^|[^가-힣])' +
+    '(?!나은지|하소연|최우수|지정석|조수석|전자동|유아동|정회원|유치원|구성원|조합원|임직원|이고민|안[좋맞남많같]아)' +
+    '[김이박최정강조윤장임한오서신권황안송전고문손유홍민남백허심노하곽성차주우구진류나지엄채원천양]' +
+    '(?:[가-힣][수민희훈우연준현진유빈원혁윤영아경찬호정석동]|[은민수현윤예연혜명영선희]지)' +
+    '(?=\\s|$|[^가-힣]|이랑|랑|이가|이는|이도|이를|이|가|은|는|을|를|도|만|의|와|과|하고|에게|한테|께|보다|처럼|부터|까지|네|님|씨|야|아|라고)',
+)
+
 // Reject suspected personal information before any excerpt is displayed or sent.
 // The same checks run again at the server boundary.
 export function sensitive(value: string) {
@@ -24,9 +33,7 @@ export function sensitive(value: string) {
     /(?:^|[^가-힣])[김이박최정강조윤장임한오서신권황안송전고문손유홍민남백허심노하곽성차주우구진류나지엄채원천양][가-힣]{2}(?=님|씨|에게|한테|입니다|이야)/.test(
       text,
     ) ||
-    /(?:^|[^가-힣])[김이박최정강조윤장임한오서신권황안송전고문손유홍민남백허심노하곽성차주우구진류나지엄채원천양][가-힣][수민희훈우연준현진유빈원혁윤영아경찬호정석동지](?=\s|$|[,.!?]|랑|와|과|에게|한테|의)/.test(
-      text,
-    ) ||
+    fullName.test(text) ||
     /(?:^|\s)[A-Z][a-z]+ [A-Z][a-z]+\b|[a-z0-9_-]{24,}/.test(text)
   )
 }

@@ -81,6 +81,8 @@ export interface Trial {
   review?: string
   visibility: Visibility
   context?: TrialContext
+  // Local day of the first decision. Diary edits and deletion never change it.
+  decidedAt?: string
   createdAt: string
 }
 
