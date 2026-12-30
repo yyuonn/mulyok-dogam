@@ -13,8 +13,8 @@ export const uid = (prefix: string) =>
   `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`
 
 export function parsePrice(raw: string): number | null {
-  const cleaned = raw.replace(/,/g, '').trim()
-  if (!/^\d+$/.test(cleaned)) return null
-  const n = Number(cleaned)
+  const cleaned = raw.trim()
+  if (!/^(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(cleaned)) return null
+  const n = Number(cleaned.replaceAll(',', ''))
   return Number.isSafeInteger(n) && n >= 1 ? n : null
 }

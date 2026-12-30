@@ -1,0 +1,145 @@
+{
+  "version": 1,
+  "visited": true,
+  "world": "museum",
+  "tieQuipShown": false,
+  "diaries": [
+    {
+      "id": "ticket-demo",
+      "trialId": null,
+      "title": "전시 티켓",
+      "category": "취미",
+      "date": "2026-12-28",
+      "price": 12000,
+      "decision": "bought",
+      "rating": 5,
+      "worry": "",
+      "feeling": "",
+      "review": "앉아서 그림을 봤다.",
+      "retros": [],
+      "draft": false,
+      "createdAt": 1798426800000
+    }
+  ],
+  "criteria": [],
+  "trials": [
+    {
+      "id": "headphone",
+      "caseNo": "2026-0412",
+      "title": "무선 헤드폰",
+      "price": 129000,
+      "category": "전자기기",
+      "worry": "통학할 때 지하철 소리가 너무 커. 이어폰이 있어도 하나 더 살까?",
+      "art": "headphones",
+      "lines": [
+        {
+          "speaker": "지하철",
+          "text": "끼이이이이이익"
+        },
+        {
+          "speaker": "이어폰",
+          "text": "이건 저도 좀"
+        }
+      ],
+      "owner": "other",
+      "isExample": true,
+      "baseBuy": 3,
+      "baseWait": 2,
+      "myVote": null,
+      "comments": [
+        {
+          "id": "c-h1",
+          "author": "배심원 17",
+          "text": "매일 한 시간씩 타면 귀가 먼저 지쳐요. 매일 쓸 거면 사도 괜찮아 보여요."
+        },
+        {
+          "id": "c-h2",
+          "author": "배심원 23",
+          "text": "지금 이어폰 노이즈 캔슬링부터 켜 보고, 한 주만 더 버텨 봐요."
+        }
+      ],
+      "decision": null,
+      "visibility": "public",
+      "createdAt": "2026-12-27"
+    },
+    {
+      "id": "exhibition",
+      "caseNo": "2026-0388",
+      "title": "사진전 관람권",
+      "price": 18000,
+      "category": "취미",
+      "worry": "시험 끝나고 친구랑 전시 보러 갈까? 18,000원이면 조금 고민돼.",
+      "art": "ticket",
+      "lines": [
+        {
+          "speaker": "관람권",
+          "text": "입장은 한 번입니다"
+        },
+        {
+          "speaker": "친구",
+          "text": "시험은 끝났잖아"
+        }
+      ],
+      "owner": "other",
+      "isExample": true,
+      "baseBuy": 5,
+      "baseWait": 1,
+      "myVote": "buy",
+      "comments": [
+        {
+          "id": "c-e1",
+          "author": "배심원 4",
+          "text": "시험 끝난 기념이면 찬성이에요."
+        }
+      ],
+      "decision": "bought",
+      "review": "친구랑 두 시간이나 보고 왔어.",
+      "visibility": "public",
+      "createdAt": "2026-12-12"
+    },
+    {
+      "id": "bag",
+      "caseNo": "2026-0420",
+      "title": "통학 가방",
+      "price": 68000,
+      "category": "패션",
+      "worry": "노트북이랑 텀블러를 같이 넣으면 지금 가방 지퍼가 안 잠겨. 새로 살까?",
+      "art": "tumblerBag",
+      "lines": [
+        {
+          "speaker": "재판장",
+          "text": "증인, 들어가세요."
+        },
+        {
+          "speaker": "텀블러",
+          "text": "가방 안으로요...?"
+        }
+      ],
+      "owner": "me",
+      "isExample": true,
+      "baseBuy": 2,
+      "baseWait": 5,
+      "myVote": null,
+      "comments": [
+        {
+          "id": "c-b1",
+          "author": "배심원 8",
+          "text": "텀블러도 들어가?"
+        },
+        {
+          "id": "c-b2",
+          "author": "배심원 31",
+          "text": "매장에서 노트북 넣어 보고 정해도 늦지 않아요."
+        },
+        {
+          "id": "c-b3",
+          "author": "배심원 2",
+          "text": "매일 메는 거면 68,000원도 오래 쓰는 값이에요."
+        }
+      ],
+      "decision": null,
+      "visibility": "friends",
+      "createdAt": "2026-12-28"
+    }
+  ]
+}

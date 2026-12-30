@@ -1,9 +1,13 @@
 'use client'
 
+import { Clerk } from '../characters'
+
 import { ArrowRight, ChevronRight, Compass, PenLine, Plus } from 'lucide-react'
 import { useMul } from '@/lib/mul/store'
 import { won } from '@/lib/mul/format'
-import { AsciiArt, PaperButton } from '../primitives'
+import { itemFor } from '@/lib/mul/items'
+import { ItemArt } from '../item-art'
+import { PaperButton } from '../primitives'
 
 export function MainHome() {
   const { data, push, openFrom, goTab, setCourtTab } = useMul()
@@ -12,7 +16,7 @@ export function MainHome() {
 
   return (
     <div className="flex flex-col gap-5 break-keep">
-      <section className="border-t-2 border-foreground pt-3">
+      <section className="pt-2">
         <div className="flex items-center justify-between">
           <span className="text-xs font-bold tracking-[0.18em] text-muted-foreground">지갑 서기의 접수처</span>
           <span className="-rotate-6 border-2 border-double border-accent px-2 py-0.5 text-xs font-black text-accent">접수 중</span>
@@ -23,11 +27,14 @@ export function MainHome() {
         <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground">
           고민은 재판소에, 결정은 일기에.<br/>도감에는 나만의 소비 기준이 쌓여요.
         </p>
-        <div className="world-print my-4 flex items-center justify-center gap-3 border-y border-dashed border-border py-5">
-          <AsciiArt art="wallet" className="text-[clamp(9px,2.8vw,12px)] font-bold text-primary" />
-          <p className="relative border border-foreground bg-background px-2.5 py-1.5 font-hand text-[clamp(20px,5.6vw,24px)] leading-[1.05]">
+        <div className="world-print my-4 flex items-center justify-center gap-3 rounded-2xl bg-muted px-3 py-5">
+          <Clerk className="w-[38%] max-w-36" />
+          <div className="flex flex-col items-start">
+          <p className="relative rounded-xl bg-card px-2.5 py-1.5 font-hand text-[clamp(20px,5.6vw,24px)] leading-[1.05]">
             구경만 한다면서요.<br/>저도 일단 앉을게요.
           </p>
+            <PaperButton variant="quiet" className="text-sm" onClick={() => push({ name: 'dress' })}>서기 꾸미기</PaperButton>
+          </div>
         </div>
         <PaperButton block onClick={() => openFrom('court', { name: 'newTrial' })}>
           <Plus aria-hidden="true" size={18} /> 내 고민 올리기
@@ -39,7 +46,7 @@ export function MainHome() {
       </section>
 
       {trial && (
-        <section className="border-y border-foreground">
+        <section className="border-y border-border">
           <button type="button" className="flex w-full flex-col gap-3 py-3 text-left hover:bg-muted/60"
             onClick={() => { setCourtTab('live'); goTab('court') }}>
             <span className="flex w-full items-center justify-between">
@@ -47,14 +54,7 @@ export function MainHome() {
               <span className="text-xs font-bold text-accent">{trial.isExample ? '예시 재판' : '진행 중'}</span>
             </span>
             <span className="flex w-full items-center justify-between gap-2">
-              {trial.art === 'headphones' ? (
-                <span aria-hidden="true" className="shrink-0 font-mono text-[10px] leading-[1.2] font-bold whitespace-pre text-primary">
-                  {String.raw`  .---------.
- /  .-----.  \
-[:] | - - | [:]
-[:]  \_o_/  [:]`}
-                </span>
-              ) : <AsciiArt art={trial.art} className="shrink-0 text-[7px] font-bold" />}
+              <ItemArt kind={itemFor(trial.title, trial.category)} className="w-16" />
               <span className="flex min-w-0 flex-1 flex-col pl-2">
                 <span className="truncate text-base font-black">{trial.title}</span>
                 <span className="text-sm tabular-nums text-muted-foreground">{won(trial.price)}</span>
@@ -68,7 +68,7 @@ export function MainHome() {
       )}
 
       <section>
-        <button type="button" className="flex min-h-20 w-full items-center gap-3 border border-border bg-muted px-3 py-3 text-left"
+        <button type="button" className="flex min-h-20 w-full items-center gap-3 rounded-2xl bg-muted px-3 py-3 text-left"
           onClick={() => push({ name: 'world' })}>
           <Compass aria-hidden="true" className="shrink-0 text-accent" size={26} />
           <span className="flex flex-1 flex-col gap-0.5">

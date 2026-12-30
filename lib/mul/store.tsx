@@ -1,10 +1,10 @@
 'use client'
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createInitialData } from './sample-data'
-import type { AppData, WorldId } from './types'
-
-const STORAGE_KEY = 'mulyok-dogam:v1'
+import type { AppData, Category, WorldId } from './types'
+import type { Mode } from '../ai/contracts'
+import { openStorage } from './storage'
 
 export type TabName = 'home' | 'court' | 'diary' | 'dex'
 export type CourtTab = 'live' | 'mine' | 'joined'
@@ -17,12 +17,16 @@ export type View =
   | { name: TabName }
   | { name: 'trial'; id: string }
   | { name: 'newTrial' }
+  | { name: 'trialEdit'; id: string }
   | { name: 'diaryEdit'; id?: string }
-  | { name: 'diaryDetail'; id: string }
+  | { name: 'diaryDetail'; id: string; focusRetro?: boolean }
+  | { name: 'category'; category: Category }
+  | { name: 'criterionEdit'; id: string }
   | { name: 'museum' }
-  | { name: 'criterion'; diaryId: string }
+  | { name: 'criterion'; diaryId: string; question?: string }
   | { name: 'exampleTour' }
   | { name: 'settings' }
+  | { name: 'dress' }
 
 interface StackEntry {
   view: View
@@ -30,9 +34,13 @@ interface StackEntry {
 }
 
 interface MulContext {
+  mode: Mode
+  isCurrent: () => boolean
   data: AppData
   ready: boolean
-  update: (fn: (d: AppData) => AppData) => void
+  update: (fn: (d: AppData) => AppData, failureMessage?: string) => boolean
+  readFailed: boolean
+  storageError: string
   stack: StackEntry[]
   view: View
   navKey: number
@@ -53,40 +61,53 @@ interface MulContext {
 
 const Ctx = createContext<MulContext | null>(null)
 
-export function MulProvider({ children }: { children: ReactNode }) {
+export function MulProvider({ children, mode }: { children: ReactNode; mode: Mode }) {
   const [data, setData] = useState<AppData>(createInitialData)
   const [ready, setReady] = useState(false)
-  const [stack, setStack] = useState<StackEntry[]>([{ view: { name: 'home' }, scrollY: 0 }])
+  const [stack, setStack] = useState<StackEntry[]>([{ view: { name: 'world' }, scrollY: 0 }])
   const [navKey, setNavKey] = useState(0)
   const [courtTab, setCourtTab] = useState<CourtTab>('live')
   const [diaryFilter, setDiaryFilter] = useState<DiaryFilter>('all')
   const [dexTab, setDexTab] = useState<DexTab>('space')
 
+  const storage = useRef<ReturnType<typeof openStorage> | null>(null)
+  const [readFailed, setReadFailed] = useState(false)
+  const [storageError, setStorageError] = useState('')
+
   useEffect(() => {
-    let loaded = createInitialData()
     try {
-      const raw = window.localStorage.getItem(STORAGE_KEY)
-      if (raw) {
-        const parsed = JSON.parse(raw) as AppData
-        if (parsed?.version === 1) loaded = { ...loaded, ...parsed }
-      }
+      const session = openStorage(window.localStorage)
+      setReadFailed(false)
+      storage.current = session
+      setData(session.data)
+      setStack([{ view: { name: session.data.visited ? 'court' : 'world' }, scrollY: 0 }])
+      setStorageError('')
     } catch {
-      // Corrupt or unavailable storage falls back to a fresh first visit.
+      setReadFailed(true)
+      storage.current = null
+      setStorageError('기존 기록을 읽지 못해 저장을 중단했어요. 브라우저 저장 설정을 확인하고 새로고침해 주세요.')
     }
-    setData(loaded)
     setReady(true)
   }, [])
 
-  useEffect(() => {
-    if (!ready) return
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data))
-    } catch {
-      // Storage may be full or blocked; the session still works in memory.
-    }
-  }, [data, ready])
+  const isCurrent = useCallback(() => storage.current?.isCurrent() ?? false, [])
 
-  const bump = () => setNavKey((k) => k + 1)
+  const update = useCallback((fn: (d: AppData) => AppData, failureMessage?: string) => {
+    if (!storage.current) return false
+    try {
+      setData(storage.current.save(fn))
+      setStorageError('')
+      return true
+    } catch {
+      setStorageError(failureMessage ?? '저장하지 못했어요. 지금 기록은 이 화면을 닫으면 사라질 수 있어요. 저장 공간과 다른 탭의 변경을 확인해 주세요.')
+      return false
+    }
+  }, [])
+
+  const bump = () => {
+    setStorageError('')
+    setNavKey((k) => k + 1)
+  }
 
   const push = useCallback((view: View) => {
     const y = window.scrollY
@@ -118,30 +139,37 @@ export function MulProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const enterWorld = useCallback((world: WorldId) => {
-    setData((d) => ({ ...d, world, visited: true }))
-    setStack([{ view: { name: 'home' }, scrollY: 0 }, { view: { name: 'worldHome' }, scrollY: 0 }])
-    bump()
-  }, [])
+    if (!update(d => ({ ...d, world, visited: true }))) return
+    if (!data.visited) goTab('court')
+    else if (stack[stack.length - 1].view.name === 'world') replace({ name: 'worldHome' })
+    else back()
+  }, [update, data.visited, stack, replace, back, goTab])
 
   const resetAll = useCallback(() => {
+    if (!storage.current) return
     try {
-      window.localStorage.removeItem(STORAGE_KEY)
+      setData(storage.current.reset())
+      setStorageError('')
     } catch {
-      // Nothing to clear.
+      setStorageError('기록을 지우지 못했어요. 브라우저 설정과 다른 탭의 변경을 확인해 주세요.')
+      return
     }
-    setData(createInitialData())
     setCourtTab('live')
     setDiaryFilter('all')
     setDexTab('space')
-    setStack([{ view: { name: 'home' }, scrollY: 0 }])
+    setStack([{ view: { name: 'world' }, scrollY: 0 }])
     bump()
   }, [])
 
   const value = useMemo<MulContext>(
     () => ({
+      mode,
+      isCurrent,
       data,
       ready,
-      update: setData,
+      update,
+      readFailed,
+      storageError,
       stack,
       view: stack[stack.length - 1].view,
       navKey,
@@ -159,7 +187,7 @@ export function MulProvider({ children }: { children: ReactNode }) {
       dexTab,
       setDexTab,
     }),
-    [data, ready, stack, navKey, push, replace, back, goTab, openFrom, enterWorld, resetAll, courtTab, diaryFilter, dexTab],
+    [mode, isCurrent, data, ready, update, readFailed, storageError, stack, navKey, push, replace, back, goTab, openFrom, enterWorld, resetAll, courtTab, diaryFilter, dexTab],
   )
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>

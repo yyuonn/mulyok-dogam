@@ -1,12 +1,17 @@
 'use client'
 
+import { Clerk } from '../characters'
+
+import { itemFor } from '@/lib/mul/items'
 import { won } from '@/lib/mul/format'
 import { EXAMPLE_TOUR, getWorld } from '@/lib/mul/sample-data'
-import { artFor, computeStats } from '@/lib/mul/selectors'
+import { lookFor } from '@/lib/mul/outfit'
+import { savedDiaries } from '@/lib/mul/selectors'
 import { useMul, type DexTab } from '@/lib/mul/store'
 import { cn } from '@/lib/utils'
 import { PaperButton } from '../primitives'
-import { Plaque, Shelf } from '../shelf'
+import { RecordsPanel } from './records'
+import { DiaryShelf, Plaque, Shelf } from '../shelf'
 
 export function DexScreen() {
   const { data, dexTab, setDexTab, push } = useMul()
@@ -30,7 +35,7 @@ export function DexScreen() {
             onClick={() => setDexTab(t.id)}
             className={cn(
               '-mb-px min-h-12 border-b-2 text-base focus-visible:outline-2 focus-visible:outline-ring',
-              dexTab === t.id ? 'border-foreground font-black' : 'border-transparent text-muted-foreground',
+              dexTab === t.id ? 'border-primary font-black text-primary' : 'border-transparent text-muted-foreground',
             )}
           >
             {t.label}
@@ -50,7 +55,8 @@ export function DexScreen() {
 
 function SpacePanel({ spaceName, onTour }: { spaceName: string; onTour: () => void }) {
   const { data, push } = useMul()
-  const { saved } = computeStats(data)
+  const saved = savedDiaries(data)
+  const rounds = lookFor(data.outfit, saved.length).eyes === 'round'
 
   return (
     <div className="flex flex-col gap-5">
@@ -66,19 +72,27 @@ function SpacePanel({ spaceName, onTour }: { spaceName: string; onTour: () => vo
           <PaperButton onClick={() => push({ name: 'diaryEdit' })}>첫 일기 쓰기</PaperButton>
         </div>
       ) : (
-        <Shelf
-          label={spaceName}
-          items={saved.map((d) => ({
-            key: d.id,
-            art: artFor(d.title, d.category),
-            title: d.title,
-            meta:
-              d.decision === 'bought'
-                ? `${won(d.price)} · ${d.rating === null ? '평가 전' : `${d.rating}점`}`
-                : `${won(d.price)} · 보류`,
-            onOpen: () => push({ name: 'diaryDetail', id: d.id }),
-          }))}
-        />
+        <>
+          <div className="world-print flex items-center gap-3 rounded-2xl bg-muted p-3">
+            <Clerk className="w-20" />
+            <div>
+              <p className="text-xs font-bold text-muted-foreground">
+                {rounds ? '안경 쓴 지갑 서기' : '지갑 서기'}
+              </p>
+              <p className="mt-1 font-hand text-xl leading-tight break-keep">
+                {rounds
+                  ? '안경을 꺼냈어요. 작은 글씨도 잘 보여요.'
+                  : saved.length >= 3
+                    ? '오늘 차림 어때요? 판결은 그대로예요.'
+                  : saved.length === 1
+                    ? '첫 전시네요. 그날 이야기도 펼쳐 볼까요?'
+                    : '한 편 더 모이면 안경을 꺼내야겠어요.'}
+              </p>
+              <PaperButton variant="quiet" className="text-sm" onClick={() => push({ name: 'dress' })}>서기 꾸미기</PaperButton>
+            </div>
+          </div>
+          <DiaryShelf diaries={saved} label={spaceName} />
+        </>
       )}
 
       <PaperButton variant="quiet" onClick={onTour} className="self-center">
@@ -88,103 +102,12 @@ function SpacePanel({ spaceName, onTour }: { spaceName: string; onTour: () => vo
   )
 }
 
-function RecordsPanel() {
-  const { data } = useMul()
-  const stats = computeStats(data)
-  const notes = stats.saved.filter((d) => d.feeling || d.review)
-
-  return (
-    <div className="flex flex-col gap-7">
-      <section aria-labelledby="rec-cat" className="flex flex-col gap-3">
-        <div className="flex items-baseline justify-between">
-          <h2 id="rec-cat" className="text-xl font-black">
-            분야별 구매
-          </h2>
-          <p className="text-sm">
-            총 지출 <span className="text-lg font-black tabular-nums">{won(stats.spend)}</span>
-          </p>
-        </div>
-        <table className="w-full border-t-2 border-foreground text-sm">
-          <thead>
-            <tr className="border-b border-border text-left text-xs text-muted-foreground">
-              <th scope="col" className="py-2 font-bold">분야</th>
-              <th scope="col" className="py-2 text-right font-bold">구매</th>
-              <th scope="col" className="py-2 text-right font-bold">지출</th>
-              <th scope="col" className="py-2 text-right font-bold">평가 · 평균</th>
-            </tr>
-          </thead>
-          <tbody>
-            {stats.byCategory.map((r) => (
-              <tr key={r.category} className="border-b border-dashed border-border">
-                <th scope="row" className="py-2.5 text-left font-bold">{r.category}</th>
-                <td className="py-2.5 text-right tabular-nums">{r.count}건</td>
-                <td className="py-2.5 text-right tabular-nums">{won(r.spend)}</td>
-                <td className="py-2.5 text-right tabular-nums">
-                  {r.ratedCount}건 · {r.avg === null ? '-' : `${r.avg.toFixed(1)}점`}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <p className="text-xs leading-relaxed text-muted-foreground">
-          저장한 구매만 지출에, 평가한 구매만 평균에 들어가요. 초안과 예시는 빠져요.
-        </p>
-      </section>
-
-      <section aria-labelledby="rec-notes" className="flex flex-col gap-3">
-        <h2 id="rec-notes" className="text-xl font-black">
-          당시 감정과 후기
-        </h2>
-        {notes.length === 0 ? (
-          <p className="text-sm text-muted-foreground">아직 남긴 마음이 없어요.</p>
-        ) : (
-          <ul className="flex flex-col">
-            {notes.map((d) => (
-              <li key={d.id} className="flex flex-col border-b border-dashed border-border py-2.5">
-                <span className="text-xs font-bold text-muted-foreground">
-                  {d.title} · {d.decision === 'bought' ? '구매' : '보류'}
-                </span>
-                <span className="font-hand text-2xl leading-snug">{d.review || d.feeling}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <section aria-labelledby="rec-crit" className="flex flex-col gap-3">
-        <h2 id="rec-crit" className="text-xl font-black">
-          내 기준
-        </h2>
-        {data.criteria.length === 0 ? (
-          <p className="text-sm leading-relaxed text-muted-foreground">
-            일기 원본에서 {'‘내 기준으로 남기기’'}를 누르면 여기에 모여요.
-          </p>
-        ) : (
-          <ul className="flex flex-col gap-2">
-            {data.criteria.map((c) => {
-              const source = data.diaries.find((d) => d.id === c.sourceDiaryId)
-              return (
-                <li key={c.id} className="flex flex-col border-l-0 border-t border-border pt-2">
-                  <span className="font-hand text-2xl leading-snug">{c.text}</span>
-                  <span className="text-xs text-muted-foreground">
-                    {c.category} · 출처 {source?.title ?? '삭제된 일기'}
-                  </span>
-                </li>
-              )
-            })}
-          </ul>
-        )}
-      </section>
-    </div>
-  )
-}
-
 export function ExampleTourScreen() {
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-2">
         <h2 className="text-2xl font-black">예시 전시실</h2>
-        <p className="w-fit border border-foreground/50 px-2 py-1 text-xs font-bold text-muted-foreground">
+        <p className="w-fit rounded-full bg-muted px-2.5 py-1 text-xs font-bold text-primary">
           예시 전시 · 내 통계에 포함되지 않아요
         </p>
       </div>
@@ -192,7 +115,7 @@ export function ExampleTourScreen() {
         label="예시 전시물"
         items={EXAMPLE_TOUR.map((x) => ({
           key: x.title,
-          art: x.art,
+          art: itemFor(x.title, x.category),
           title: x.title,
           meta: `${won(x.price)} · ${x.rating}점`,
         }))}

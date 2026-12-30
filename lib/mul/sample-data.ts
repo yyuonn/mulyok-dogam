@@ -1,4 +1,4 @@
-import type { AppData, ArtKey, Category, World, WorldId } from './types'
+import type { AppData, Category, World, WorldId } from './types'
 
 export const WORLDS: World[] = [
   {
@@ -8,7 +8,7 @@ export const WORLDS: World[] = [
     symbol: '-|=|-',
     enter: '소비 재판소로 입장',
     tagline: '물건이 증인으로 출석하는 곳',
-    paper: '#FFFAF0',
+    paper: '#E3EEFF',
   },
   {
     id: 'lab',
@@ -17,7 +17,7 @@ export const WORLDS: World[] = [
     symbol: '|_o_|',
     enter: '물욕 연구소로 입장',
     tagline: '갖고 싶은 마음을 관찰하는 곳',
-    paper: '#EDF9F3',
+    paper: '#E0F6EC',
   },
   {
     id: 'village',
@@ -26,7 +26,7 @@ export const WORLDS: World[] = [
     symbol: '/^^\\',
     enter: '소비 마을로 입장',
     tagline: '물건들이 이웃처럼 사는 곳',
-    paper: '#FFF7E8',
+    paper: '#FFE9F1',
   },
   {
     id: 'museum',
@@ -35,7 +35,7 @@ export const WORLDS: World[] = [
     symbol: '|[_]|',
     enter: '욕망 박물관으로 입장',
     tagline: '산 것과 안 산 것을 함께 전시하는 곳',
-    paper: '#FCF8F1',
+    paper: '#FFF4CC',
   },
   {
     id: 'inner',
@@ -44,7 +44,7 @@ export const WORLDS: World[] = [
     symbol: '( o )',
     enter: '내면세계로 입장',
     tagline: '고민이 조용히 머무는 곳',
-    paper: '#191D38',
+    paper: '#1F1B3A',
   },
 ]
 
@@ -54,14 +54,11 @@ export const CATEGORIES: Category[] = ['패션', '전자기기', '식비', '취�
 
 export const FEELINGS = ['후련해요', '아쉬워요', '아직 고민돼요'] as const
 
-export const AI_KEYWORD: Record<string, string> = { bag: '수납공간' }
-
 export const EXAMPLE_TOUR: {
   title: string
   price: number
   rating: number
   category: Category
-  art: ArtKey
   note: string
 }[] = [
   {
@@ -69,7 +66,6 @@ export const EXAMPLE_TOUR: {
     price: 42000,
     rating: 2,
     category: '패션',
-    art: 'bag',
     note: '지갑이랑 휴대폰만 겨우 들어갔어.',
   },
   {
@@ -77,7 +73,6 @@ export const EXAMPLE_TOUR: {
     price: 18000,
     rating: 5,
     category: '취미',
-    art: 'ticket',
     note: '친구랑 두 시간이나 보고 왔어.',
   },
 ]
@@ -85,6 +80,8 @@ export const EXAMPLE_TOUR: {
 export function createInitialData(): AppData {
   return {
     version: 1,
+    settings: { aiEnabled: false, permissions: {} },
+    updatedAt: 0,
     visited: false,
     world: 'museum',
     tieQuipShown: false,
@@ -138,9 +135,9 @@ export function createInitialData(): AppData {
         ],
         owner: 'other',
         isExample: true,
-        baseBuy: 5,
+        baseBuy: 6,
         baseWait: 1,
-        myVote: 'buy',
+        myVote: null,
         comments: [{ id: 'c-e1', author: '배심원 4', text: '시험 끝난 기념이면 찬성이에요.' }],
         decision: 'bought',
         review: '친구랑 두 시간이나 보고 왔어.',

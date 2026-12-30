@@ -19,6 +19,7 @@ const pen = Nanum_Pen_Script({
 
 export const metadata: Metadata = {
   title: '물욕도감',
+  icons: { icon: '/icon.svg' },
   description: '살까 말까 물으러 왔다가, 지난번에 안 잠겼던 지퍼를 다시 만난다. 대학생을 위한 소비 재판소 · 다이어리 · 도감.',
   generator: 'v0.app',
 }
@@ -28,7 +29,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: 'cover',
   colorScheme: 'light',
-  themeColor: '#FFFAF0',
+  themeColor: '#FFFCF7',
 }
 
 export default function RootLayout({

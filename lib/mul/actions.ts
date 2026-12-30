@@ -17,18 +17,27 @@ const mapTrial = (d: AppData, id: string, fn: (t: Trial) => Trial): AppData => (
   trials: d.trials.map((t) => (t.id === id ? fn(t) : t)),
 })
 
-export const voteTrial = (d: AppData, id: string, vote: Vote) =>
-  mapTrial(d, id, (t) => (t.decision ? t : { ...t, myVote: vote }))
+function canParticipate(t: Trial) {
+  return t.owner === 'other' && !t.decision && t.visibility !== 'private'
+}
 
-export const addComment = (d: AppData, id: string, text: string) =>
-  mapTrial(d, id, (t) => ({
-    ...t,
-    comments: [...t.comments, { id: uid('c'), author: '나', text, mine: true }],
-  }))
+export const voteTrial = (d: AppData, id: string, vote: Vote) =>
+  mapTrial(d, id, (t) => (canParticipate(t) ? { ...t, myVote: vote } : t))
+
+export function addComment(d: AppData, id: string, text: string) {
+  const value = text.trim()
+  if (!value) return d
+  return mapTrial(d, id, (t) => {
+    if (!canParticipate(t)) return t
+    const comment = { id: uid('c'), author: '나', text: value, mine: true, createdAt: Date.now() }
+    const summarized = d.aiResults?.some((r) => r.feature === 'clerk' && r.source === id)
+    return { ...t, comments: [...t.comments, comment], clerkOutdated: !!(summarized || t.clerkOutdated) }
+  })
+}
 
 export function decideTrial(d: AppData, trialId: string, decision: Decision, diaryId: string): AppData {
   const trial = d.trials.find((t) => t.id === trialId)
-  if (!trial || trial.decision) return d
+  if (!trial || trial.owner !== 'me' || trial.decision) return d
   const hasDraft = d.diaries.some((x) => x.trialId === trialId)
   const draft: Diary = {
     id: diaryId,
@@ -54,23 +63,49 @@ export function decideTrial(d: AppData, trialId: string, decision: Decision, dia
 
 export function saveDiary(d: AppData, diary: Diary): AppData {
   const exists = d.diaries.some((x) => x.id === diary.id)
+  if (diary.trialId && d.diaries.some((x) => x.trialId === diary.trialId && x.id !== diary.id)) return d
+  const saved = diary.decision === 'skipped' ? { ...diary, rating: null } : diary
   return {
-    ...d,
-    diaries: exists ? d.diaries.map((x) => (x.id === diary.id ? diary : x)) : [diary, ...d.diaries],
+    ...(diary.trialId && !diary.draft
+      ? mapTrial(d, diary.trialId, (t) => ({ ...t, decision: diary.decision }))
+      : d),
+    diaries: exists ? d.diaries.map((x) => (x.id === diary.id ? saved : x)) : [saved, ...d.diaries],
   }
 }
 
-export const addRetro = (d: AppData, diaryId: string, text: string): AppData => ({
-  ...d,
-  diaries: d.diaries.map((x) =>
-    x.id === diaryId ? { ...x, retros: [...x.retros, { id: uid('r'), date: todayISO(), text }] } : x,
-  ),
-})
+export function deleteDiary(d: AppData, id: string): AppData {
+  return { ...d, diaries: d.diaries.filter((item) => item.id !== id) }
+}
 
-export const addCriterion = (d: AppData, c: Criterion): AppData => ({
-  ...d,
-  criteria: [c, ...d.criteria],
-})
+export function addRetro(d: AppData, diaryId: string, text: string): AppData {
+  if (!text.trim()) return d
+  const retro = { id: uid('r'), date: todayISO(), createdAt: Date.now(), text: text.trim() }
+  return {
+    ...d,
+    diaries: d.diaries.map((x) =>
+      x.id === diaryId && !x.draft
+        ? { ...x, retros: [...x.retros, retro].sort((a, b) => a.date.localeCompare(b.date)) }
+        : x,
+    ),
+  }
+}
+
+export function addCriterion(d: AppData, c: Criterion): AppData {
+  const source = d.diaries.find((item) => item.id === c.sourceDiaryId && !item.draft)
+  if (!source || !c.text.trim() || d.criteria.some((item) => item.id === c.id)) return d
+  return { ...d, criteria: [{ ...c, text: c.text.trim(), category: source.category }, ...d.criteria] }
+}
+
+export function editCriterion(d: AppData, id: string, text: string): AppData {
+  const current = d.criteria.find((item) => item.id === id)
+  if (!current || !text.trim()) return d
+  const edited = { ...current, text: text.trim(), updatedAt: Date.now() }
+  return { ...d, criteria: [edited, ...d.criteria.filter((c) => c.id !== id)] }
+}
+
+export function deleteCriterion(d: AppData, id: string): AppData {
+  return { ...d, criteria: d.criteria.filter((c) => c.id !== id) }
+}
 
 export interface NewTrialInput {
   title: string
@@ -81,16 +116,37 @@ export interface NewTrialInput {
   context: TrialContext
 }
 
-export function postTrial(d: AppData, id: string, input: NewTrialInput): AppData {
-  const mine = d.trials.filter((t) => t.owner === 'me').length
-  const trial: Trial = {
-    id,
-    caseNo: `2026-${String(421 + mine).padStart(4, '0')}`,
+export function hideContext(context: TrialContext): TrialContext {
+  return {
+    money: { ...context.money, show: false },
+    income: { ...context.income, show: false },
+    spending: { ...context.spending, show: false },
+    emotion: { ...context.emotion, show: false },
+  }
+}
+
+function trialFields(input: NewTrialInput) {
+  return {
     title: input.title,
     price: input.price,
-    category: input.category,
     worry: input.worry,
+    category: input.category,
+    visibility: input.visibility,
     art: artFor(input.title, input.category),
+    context: input.visibility === 'private' ? hideContext(input.context) : input.context,
+  }
+}
+
+export function postTrial(d: AppData, id: string, input: NewTrialInput): AppData {
+  const year = todayISO().slice(0, 4)
+  const last = d.trials.reduce((max, t) => {
+    const [prefix, serial] = t.caseNo.split('-')
+    return prefix === year ? Math.max(max, Number(serial) || 0) : max
+  }, 420)
+  const trial: Trial = {
+    ...trialFields(input),
+    id,
+    caseNo: `${year}-${String(last + 1).padStart(4, '0')}`,
     lines: [],
     owner: 'me',
     isExample: false,
@@ -99,9 +155,50 @@ export function postTrial(d: AppData, id: string, input: NewTrialInput): AppData
     myVote: null,
     comments: [],
     decision: null,
-    visibility: input.visibility,
-    context: input.context,
     createdAt: todayISO(),
   }
   return { ...d, trials: [trial, ...d.trials] }
+}
+
+function editableTrial(d: AppData, id: string) {
+  return d.trials.some((t) => t.id === id && t.owner === 'me' && !t.isExample)
+}
+
+export function editTrial(d: AppData, id: string, input: NewTrialInput): AppData {
+  if (!editableTrial(d, id)) return d
+  const { title, price, category, worry } = input
+  return {
+    ...mapTrial(d, id, (t) => ({
+      ...t,
+      ...trialFields(input),
+      evidence: keepsEvidence(t, input) ? t.evidence : undefined,
+    })),
+    diaries: d.diaries.map((item) =>
+      item.trialId === id && item.draft ? { ...item, title, price, category, worry } : item,
+    ),
+  }
+}
+
+export function deleteTrial(d: AppData, id: string): AppData {
+  if (!editableTrial(d, id)) return d
+  return {
+    ...d,
+    trials: d.trials.filter((t) => t.id !== id),
+    diaries: d.diaries
+      .filter((item) => item.trialId !== id || !item.draft)
+      .map((item) => (item.trialId === id ? { ...item, trialId: null } : item)),
+  }
+}
+
+export function keepsEvidence(
+  t: Trial,
+  input: Pick<NewTrialInput, 'visibility' | 'title' | 'category' | 'worry'>,
+) {
+  return (
+    input.visibility !== 'private' &&
+    t.visibility === input.visibility &&
+    t.title === input.title &&
+    t.category === input.category &&
+    t.worry === input.worry
+  )
 }

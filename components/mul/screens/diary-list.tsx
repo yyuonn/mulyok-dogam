@@ -1,5 +1,7 @@
 'use client'
 
+import { StickerImage } from '../characters'
+
 import { formatDate, won } from '@/lib/mul/format'
 import { savedDiaries } from '@/lib/mul/selectors'
 import { useMul, type DiaryFilter } from '@/lib/mul/store'
@@ -9,9 +11,9 @@ import { ChoiceGroup, PaperButton, Stamp } from '../primitives'
 
 export function DiaryPaper({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
-    <div className={cn('relative border border-border bg-background', className)}>
-      <span aria-hidden="true" className="binder-holes absolute inset-y-0 left-0 w-8 border-r border-border/70" />
-      <div className="pl-11 pr-4 py-5">{children}</div>
+    <div className={cn('relative rounded-xl border border-border bg-card', className)}>
+      <span aria-hidden="true" className="binder-holes absolute inset-y-0 left-0 w-5 border-r border-border/70" />
+      <div className="pl-7 pr-3 py-5">{children}</div>
     </div>
   )
 }
@@ -23,11 +25,11 @@ export function diarySummary(d: Diary) {
 
 export function DiaryScreen() {
   const { data, diaryFilter, setDiaryFilter, push } = useMul()
-  const drafts = data.diaries.filter((d) => d.draft)
+  const drafts = data.diaries.filter((d) => d.draft && (diaryFilter === 'all' || d.decision === diaryFilter))
   const saved = savedDiaries(data).filter((d) => diaryFilter === 'all' || d.decision === diaryFilter)
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-5 [overflow-wrap:anywhere]">
       <DiaryPaper>
         <div className="flex flex-col gap-5">
           <ChoiceGroup<DiaryFilter>
@@ -54,7 +56,7 @@ export function DiaryScreen() {
                     <button
                       type="button"
                       onClick={() => push({ name: 'diaryEdit', id: d.id })}
-                      className="flex min-h-14 w-full items-center justify-between gap-3 border border-dashed border-accent/70 px-3 py-2 text-left hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+                      className="flex min-h-14 w-full items-center justify-between gap-3 rounded-xl border border-dashed border-accent/70 px-3 py-2 text-left hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
                     >
                       <span className="flex flex-col">
                         <span className="font-bold">{d.title}</span>
@@ -87,13 +89,14 @@ export function DiaryScreen() {
                       onClick={() => push({ name: 'diaryDetail', id: d.id })}
                       className="flex min-h-16 w-full items-center gap-3 py-2 text-left hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-ring"
                     >
-                      <span className="flex flex-1 flex-col">
+                      <span className="flex min-w-0 flex-1 flex-col">
                         <span className="font-mono text-xs text-muted-foreground">{formatDate(d.date)}</span>
                         <span className="text-[17px] font-bold">{d.title}</span>
                         <span className="text-sm text-muted-foreground">
                           <span className="tabular-nums">{won(d.price)}</span> · {diarySummary(d)}
                         </span>
                       </span>
+                      {d.sticker && <StickerImage mood={d.sticker} face={d.stickerFace} className="mr-1 w-9 shrink-0" />}
                       <Stamp>{d.decision === 'bought' ? '구매' : '보류'}</Stamp>
                     </button>
                   </li>

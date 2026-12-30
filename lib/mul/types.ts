@@ -1,3 +1,6 @@
+import type { Outfit } from './outfit'
+import type { Sticker, StickerFace } from './stickers'
+
 export type WorldId = 'court' | 'lab' | 'village' | 'museum' | 'inner'
 export type Category = '패션' | '전자기기' | '식비' | '취미' | '기타'
 export type Vote = 'buy' | 'wait'
@@ -6,6 +9,7 @@ export type Visibility = 'public' | 'friends' | 'private'
 export type ArtKey =
   | 'headphones'
   | 'wallet'
+  | 'walletGlasses'
   | 'tumblerBag'
   | 'lid'
   | 'bag'
@@ -30,6 +34,7 @@ export interface Comment {
   author: string
   text: string
   mine?: boolean
+  createdAt?: number
 }
 
 export interface Line {
@@ -49,8 +54,16 @@ export interface TrialContext {
   emotion: ContextField
 }
 
+export interface Evidence {
+  diaryId: string
+  title: string
+  excerpt: string
+}
+
 export interface Trial {
   id: string
+  evidence?: Evidence[]
+  clerkOutdated?: boolean
   caseNo: string
   title: string
   price: number
@@ -73,6 +86,7 @@ export interface Trial {
 
 export interface Retro {
   id: string
+  createdAt?: number
   date: string
   text: string
 }
@@ -89,6 +103,10 @@ export interface Diary {
   rating: number | null
   feeling: string
   review: string
+  body?: string
+  sticker?: Sticker
+  // Absent on stickers saved before other characters existed, which were all cats.
+  stickerFace?: StickerFace
   retros: Retro[]
   draft: boolean
   createdAt: number
@@ -99,10 +117,32 @@ export interface Criterion {
   text: string
   category: Category
   sourceDiaryId: string
+  updatedAt?: number
+  createdAt: number
+}
+
+export interface AppSettings {
+  aiEnabled: boolean
+  permissions: Record<string, boolean>
+}
+
+export interface AiResult {
+  through?: string
+  mode?: string
+  sourceIds?: string[]
+  feature: string
+  source: string
+  request: string
+  result: unknown
   createdAt: number
 }
 
 export interface AppData {
+  outfit?: Outfit
+  aiResults?: AiResult[]
+  writerUsage?: { source: string; mode: string; count: number }[]
+  settings: AppSettings
+  updatedAt: number
   version: 1
   visited: boolean
   world: WorldId

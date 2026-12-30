@@ -1,44 +1,15 @@
 'use client'
 
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
-import { ASCII } from '@/lib/mul/ascii'
-import type { ArtKey } from '@/lib/mul/types'
 import { cn } from '@/lib/utils'
-
-const artSizes = {
-  xs: 'text-[9px]',
-  sm: 'text-[11px]',
-  md: 'text-[13px]',
-  lg: 'text-[15px] min-[380px]:text-[16px]',
-}
-
-export function AsciiArt({
-  art,
-  size = 'md',
-  className,
-}: {
-  art: ArtKey
-  size?: keyof typeof artSizes
-  className?: string
-}) {
-  return (
-    <pre
-      aria-hidden="true"
-      className={cn('m-0 font-mono leading-[1.2] whitespace-pre select-none', artSizes[size], className)}
-      style={{ letterSpacing: 0 }}
-    >
-      {ASCII[art]}
-    </pre>
-  )
-}
 
 type Variant = 'primary' | 'outline' | 'quiet' | 'seal'
 
 const variants: Record<Variant, string> = {
-  primary: 'border-2 border-primary bg-primary text-primary-foreground hover:bg-primary/90',
-  outline: 'border-2 border-foreground bg-background text-foreground hover:bg-muted',
+  primary: 'rounded-xl border-2 border-primary bg-primary text-primary-foreground hover:bg-primary/90',
+  outline: 'rounded-xl border border-primary bg-card text-primary hover:bg-muted',
   quiet: 'min-h-11 px-1 text-primary underline decoration-1 underline-offset-4 hover:decoration-2',
-  seal: 'border-2 border-accent bg-background text-accent hover:bg-muted',
+  seal: 'rounded-xl border-2 border-accent bg-background text-accent hover:bg-muted',
 }
 
 export function PaperButton({
@@ -98,10 +69,10 @@ export function Field({
 }
 
 export const inputClass =
-  'min-h-12 w-full border-0 border-b-2 border-foreground/60 bg-transparent px-1 text-base outline-none placeholder:text-muted-foreground/80 focus:border-primary aria-[invalid=true]:border-accent disabled:opacity-60'
+  'min-h-12 w-full rounded-xl border border-input bg-card px-3 text-base outline-none placeholder:text-muted-foreground/80 focus:border-primary aria-[invalid=true]:border-accent disabled:opacity-60'
 
 export const textareaClass =
-  'ruled min-h-28 w-full resize-y border border-border bg-transparent px-3 py-1 text-base leading-8 outline-none placeholder:text-muted-foreground/80 focus:border-primary aria-[invalid=true]:border-accent'
+  'ruled min-h-28 w-full resize-y rounded-xl border border-input bg-card px-3 py-1 text-base leading-8 outline-none placeholder:text-muted-foreground/80 focus:border-primary aria-[invalid=true]:border-accent'
 
 export function ChoiceGroup<T extends string>({
   legend,
@@ -123,16 +94,16 @@ export function ChoiceGroup<T extends string>({
   return (
     <fieldset className="flex min-w-0 flex-col" aria-describedby={error ? `${name}-error` : undefined}>
       <legend className={cn('mb-2 text-sm font-bold', hideLegend && 'sr-only')}>{legend}</legend>
-      <div className="flex flex-wrap gap-2">
+      <div className={options.length === 2 ? 'grid grid-cols-2 gap-2' : 'flex flex-wrap gap-2'}>
         {options.map((o) => {
           const active = value === o.value
           return (
             <label
               key={o.value}
               className={cn(
-                'inline-flex min-h-11 cursor-pointer items-center justify-center border px-3.5 text-[15px] transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring',
+                'inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full border px-3.5 text-[15px] transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring',
                 active
-                  ? 'border-foreground bg-foreground font-bold text-background'
+                  ? 'border-primary bg-primary font-bold text-primary-foreground underline underline-offset-4'
                   : 'border-border bg-background text-foreground hover:border-foreground',
               )}
             >
@@ -187,13 +158,13 @@ export function Switch({
       >
         <span
           className={cn(
-            'relative h-6 w-11 border-2 transition-colors',
+            'relative h-6 w-11 rounded-full border-2 transition-colors',
             checked ? 'border-primary bg-primary' : 'border-foreground/70 bg-background',
           )}
         >
           <span
             className={cn(
-              'absolute top-0.5 left-0.5 size-4 transition-transform motion-reduce:transition-none',
+              'absolute top-0.5 left-0.5 size-4 rounded-full transition-transform motion-reduce:transition-none',
               checked ? 'translate-x-5 bg-primary-foreground' : 'bg-foreground/70',
             )}
           />
@@ -230,7 +201,7 @@ export function Stamp({
 
 export function ExampleTag({ children = '예시 재판' }: { children?: ReactNode }) {
   return (
-    <span className="inline-flex items-center border border-foreground/50 px-1.5 py-0.5 text-xs font-bold text-muted-foreground">
+    <span className="inline-flex items-center rounded-full bg-muted px-2.5 py-1 text-xs font-bold text-primary">
       {children}
     </span>
   )

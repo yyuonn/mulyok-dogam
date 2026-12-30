@@ -3,11 +3,13 @@
 import { useState, type KeyboardEvent } from 'react'
 import { addComment, voteTrial } from '@/lib/mul/actions'
 import { won } from '@/lib/mul/format'
+import { itemFor } from '@/lib/mul/items'
 import { voteCounts } from '@/lib/mul/selectors'
 import { useMul } from '@/lib/mul/store'
 import type { Trial, Vote } from '@/lib/mul/types'
 import { cn } from '@/lib/utils'
-import { AsciiArt, ExampleTag, PaperButton, Transcript, inputClass } from './primitives'
+import { ItemArt } from './item-art'
+import { ExampleTag, PaperButton, Transcript, inputClass } from './primitives'
 
 export function CaseSheet({ trial, children }: { trial: Trial; children?: React.ReactNode }) {
   return (
@@ -16,21 +18,24 @@ export function CaseSheet({ trial, children }: { trial: Trial; children?: React.
         {trial.isExample ? <ExampleTag /> : <span className="text-xs font-bold text-muted-foreground">내 사건</span>}
         <span className="font-mono text-xs tracking-wider text-accent">사건 제{trial.caseNo}호</span>
       </div>
-      <figure className="mt-5 flex flex-col items-center gap-4">
-        <AsciiArt art={trial.art} size="lg" />
+      <figure className="mt-5 flex flex-col items-center gap-4 [@media(max-height:820px)]:mt-2 [@media(max-height:820px)]:gap-2">
+        <ItemArt
+          kind={trial.art === 'tumblerBag' ? 'tumblerBag' : itemFor(trial.title, trial.category)}
+          className="h-36 max-w-full [@media(max-height:820px)]:h-24"
+        />
         {trial.lines.length > 0 && (
           <figcaption className="w-full border-y border-dashed border-border py-2.5">
             <Transcript lines={trial.lines} className="mx-auto w-fit" />
           </figcaption>
         )}
       </figure>
-      <div className="mt-4 flex items-baseline justify-between gap-3">
-        <h3 id={`title-${trial.id}`} className="text-[22px] leading-tight font-black">
+      <div className="mt-4 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <h2 id={`title-${trial.id}`} className="min-w-0 text-[22px] leading-tight font-black [overflow-wrap:anywhere]">
           {trial.title}
-        </h3>
-        <p className="shrink-0 text-xl font-black tabular-nums">{won(trial.price)}</p>
+        </h2>
+        <p className="ml-auto text-xl font-black tabular-nums">{won(trial.price)}</p>
       </div>
-      <p className="mt-2 text-base leading-relaxed text-pretty">
+      <p className="mt-2 text-base leading-relaxed text-pretty [overflow-wrap:anywhere]">
         {'“'}
         {trial.worry}
         {'”'}
@@ -48,7 +53,7 @@ export function Tally({ buy, wait, hideRatio }: { buy: number; wait: number; hid
     { label: '조금 더 고민해 봐', n: wait, bar: 'bg-foreground/70' },
   ]
   return (
-    <div className="flex flex-col gap-2.5" aria-label={`사도 좋겠어 ${buy}표, 조금 더 고민해 봐 ${wait}표`}>
+    <div role="group" className="flex flex-col gap-2.5" aria-label={`사도 좋겠어 ${buy}표, 조금 더 고민해 봐 ${wait}표`}>
       {rows.map((r) => (
         <div key={r.label} className="flex flex-col gap-1">
           <div className="flex items-baseline justify-between text-sm">
@@ -58,7 +63,7 @@ export function Tally({ buy, wait, hideRatio }: { buy: number; wait: number; hid
             </span>
           </div>
           {!hideRatio && (
-            <div className="h-2 w-full bg-muted" aria-hidden="true">
+            <div className="h-2 w-full overflow-hidden rounded-full bg-muted" aria-hidden="true">
               <div className={cn('h-full transition-[width] duration-300', r.bar)} style={{ width: `${pct(r.n)}%` }} />
             </div>
           )}
@@ -76,9 +81,9 @@ export function VotePanel({ trial }: { trial: Trial }) {
   function vote(v: Vote) {
     if (trial.decision || trial.myVote === v) return
     const next = voteCounts({ ...trial, myVote: v })
-    const showQuip = trial.id === 'headphone' && !data.tieQuipShown && next.buy === next.wait
-    update((d) => ({ ...voteTrial(d, trial.id, v), tieQuipShown: d.tieQuipShown || showQuip }))
-    if (showQuip) setQuip(true)
+    const showQuip = !data.tieQuipShown && counts.buy !== counts.wait && next.buy === next.wait
+    if (!update((d) => ({ ...voteTrial(d, trial.id, v), tieQuipShown: d.tieQuipShown || showQuip }))) return
+    setQuip(showQuip)
   }
 
   const options: { v: Vote; label: string }[] = [
@@ -88,7 +93,7 @@ export function VotePanel({ trial }: { trial: Trial }) {
 
   return (
     <div className="mt-5 flex flex-col gap-4">
-      <div className="grid grid-cols-1 gap-2 min-[380px]:grid-cols-2" role="group" aria-label="배심원 투표">
+      <div className="grid grid-cols-1 gap-2 min-[350px]:grid-cols-2" role="group" aria-label="배심원 투표">
         {options.map((o) => {
           const active = trial.myVote === o.v
           return (
@@ -98,10 +103,10 @@ export function VotePanel({ trial }: { trial: Trial }) {
               aria-pressed={active}
               onClick={() => vote(o.v)}
               className={cn(
-                'min-h-12 border-2 px-3 text-base font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+                'min-h-12 rounded-xl border px-1 text-[15px] min-[380px]:text-base font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
                 active
                   ? 'border-primary bg-primary text-primary-foreground'
-                  : 'border-foreground bg-background text-foreground hover:bg-muted',
+                  : 'border-primary bg-card text-primary hover:bg-muted',
               )}
             >
               {o.label}
@@ -109,8 +114,21 @@ export function VotePanel({ trial }: { trial: Trial }) {
           )
         })}
       </div>
-      {trial.myVote && <Tally buy={counts.buy} wait={counts.wait} />}
-      <p role="status" className="min-h-0">
+      <p role="status" className="sr-only">
+        {trial.myVote && `사도 좋겠어 ${counts.buy}표, 조금 더 고민해 봐 ${counts.wait}표`}
+      </p>
+      {trial.myVote && (
+        <div className="flex flex-col gap-2">
+          <p className="text-sm font-bold text-primary">
+            ✓ 내 표 · {trial.myVote === 'buy' ? '사도 좋겠어' : '조금 더 고민해 봐'}
+          </p>
+          {trial.isExample && (
+            <p className="text-xs text-muted-foreground">예시 찬성 {trial.baseBuy}표 · 보류 {trial.baseWait}표에 내 한 표를 더했어요.</p>
+          )}
+          <Tally buy={counts.buy} wait={counts.wait} />
+        </div>
+      )}
+      <p role="status" className="empty:hidden">
         {quip && <span className="font-hand text-2xl text-accent">{'“제가 와서 더 어려워졌네요.”'}</span>}
       </p>
     </div>
@@ -123,11 +141,16 @@ export function CommentList({ trial, highlightFirst }: { trial: Trial; highlight
       {trial.comments.map((c, i) => (
         <li key={c.id} className="flex flex-col gap-1 border-b border-dashed border-border py-3.5 last:border-b-0">
           <span className={cn('text-xs font-bold', c.mine ? 'text-primary' : 'text-muted-foreground')}>
-            {c.mine ? '나의 의견' : c.author}
+            {c.mine ? '나' : `예시 · ${c.author}`}
+            {c.mine && c.createdAt !== undefined && (
+              <time className="ml-2 font-normal text-muted-foreground" dateTime={new Date(c.createdAt).toISOString()}>
+                {new Date(c.createdAt).toLocaleString('ko-KR', { dateStyle: 'short', timeStyle: 'short' })}
+              </time>
+            )}
           </span>
           <p
             className={cn(
-              'leading-relaxed',
+              'leading-relaxed [overflow-wrap:anywhere]',
               highlightFirst && i === 0 ? 'text-lg font-black' : 'text-[15px]',
             )}
           >
@@ -144,13 +167,15 @@ export function CommentForm({ trialId }: { trialId: string }) {
   const [text, setText] = useState('')
   const [error, setError] = useState('')
 
+  const shownError = text.trim() ? '' : error
+
   function submit() {
     const value = text.trim()
     if (!value) {
       setError('의견을 한 글자 이상 적어 주세요.')
       return
     }
-    update((d) => addComment(d, trialId, value))
+    if (!update((d) => addComment(d, trialId, value))) return
     setText('')
     setError('')
   }
@@ -175,17 +200,17 @@ export function CommentForm({ trialId }: { trialId: string }) {
           onChange={(e) => setText(e.target.value)}
           onKeyDown={onKeyDown}
           placeholder="예: 매장에서 한 번 써 보고 정해요"
-          aria-invalid={!!error}
-          aria-describedby={error ? `comment-${trialId}-error` : undefined}
+          aria-invalid={!!shownError}
+          aria-describedby={shownError ? `comment-${trialId}-error` : undefined}
           className={inputClass}
         />
         <PaperButton variant="outline" onClick={submit} className="shrink-0">
           남기기
         </PaperButton>
       </div>
-      {error && (
+      {shownError && (
         <p id={`comment-${trialId}-error`} role="alert" className="text-sm font-bold text-accent">
-          {error}
+          {shownError}
         </p>
       )}
     </div>

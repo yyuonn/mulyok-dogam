@@ -6,26 +6,71 @@ export const voteCounts = (t: Trial) => ({
   wait: t.baseWait + (t.myVote === 'wait' ? 1 : 0),
 })
 
-const byNewest = (a: Diary, b: Diary) =>
-  b.date.localeCompare(a.date) || b.createdAt - a.createdAt
+const byNewest = (a: Diary, b: Diary) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt
 
-export const savedDiaries = (d: AppData) => d.diaries.filter((x) => !x.draft).sort(byNewest)
-
-export function computeStats(d: AppData) {
-  const saved = savedDiaries(d)
-  const bought = saved.filter((x) => x.decision === 'bought')
-  const skipped = saved.filter((x) => x.decision === 'skipped')
-  const sum = (list: Diary[]) => list.reduce((acc, x) => acc + x.price, 0)
-  const byCategory = CATEGORIES.map((category) => {
-    const items = bought.filter((x) => x.category === category)
-    const rated = items.filter((x) => x.rating !== null)
-    const avg = rated.length
-      ? rated.reduce((acc, x) => acc + (x.rating ?? 0), 0) / rated.length
-      : null
-    return { category, count: items.length, spend: sum(items), ratedCount: rated.length, avg }
-  })
-  return { saved, bought, skipped, spend: sum(bought), skippedTotal: sum(skipped), byCategory }
+export function savedDiaries(data: AppData) {
+  const unique = new Map<string, Diary>()
+  for (const diary of data.diaries) {
+    if (!diary.draft && !unique.has(diary.id)) unique.set(diary.id, diary)
+  }
+  return [...unique.values()].sort(byNewest)
 }
+
+export function clerkArt(count: number) {
+  return count >= 3 ? 'walletGlasses' : 'wallet'
+}
+
+function sum(items: Diary[]) {
+  return items.reduce((total, item) => total + item.price, 0)
+}
+
+function summarize(items: Diary[]) {
+  const rated = items.filter((d) => d.rating !== null)
+  return {
+    items,
+    count: items.length,
+    spend: sum(items),
+    ratedCount: rated.length,
+    avg: rated.length ? rated.reduce((total, d) => total + (d.rating ?? 0), 0) / rated.length : null,
+  }
+}
+
+export function computeStats(data: AppData) {
+  const saved = savedDiaries(data)
+  const bought = saved.filter((d) => d.decision === 'bought')
+  const skipped = saved.filter((d) => d.decision === 'skipped')
+  const byCategory = CATEGORIES.map((category) => ({
+    category,
+    ...summarize(bought.filter((d) => d.category === category)),
+  }))
+  const feelings = new Map<string, Diary[]>()
+  for (const diary of bought) {
+    const label = diary.feeling.trim()
+    if (!label) continue
+    const group = feelings.get(label)
+    if (group) group.push(diary)
+    else feelings.set(label, [diary])
+  }
+  const byFeeling = [...feelings].map(([feeling, items]) => ({ feeling, ...summarize(items) }))
+  const reviews = bought.filter((d) => d.review.trim() && d.rating !== null)
+  const { spend, ratedCount, avg } = summarize(bought)
+  return {
+    saved,
+    bought,
+    skipped,
+    spend,
+    ratedCount,
+    avg,
+    skippedTotal: sum(skipped),
+    byCategory,
+    byFeeling,
+    highReviews: reviews.filter((d) => d.rating === 4 || d.rating === 5),
+    lowReviews: reviews.filter((d) => d.rating === 1 || d.rating === 2),
+  }
+}
+
+export const newestCriteria = (criteria: Criterion[]) =>
+  [...criteria].sort((a, b) => (b.updatedAt ?? b.createdAt) - (a.updatedAt ?? a.createdAt))
 
 export type Memo =
   | { kind: 'criterion'; criterion: Criterion; source?: Diary; zipper: boolean }
@@ -34,23 +79,36 @@ export type Memo =
 
 export function memoFor(d: AppData, category: Category | ''): Memo {
   if (!category) return null
-  const criterion = d.criteria
-    .filter((c) => c.category === category)
-    .sort((a, b) => b.createdAt - a.createdAt)[0]
+  const criterion = newestCriteria(d.criteria).find((c) => c.category === category)
+  const saved = savedDiaries(d)
   if (criterion) {
-    const source = d.diaries.find((x) => x.id === criterion.sourceDiaryId)
+    const source = saved.find((x) => x.id === criterion.sourceDiaryId)
     return { kind: 'criterion', criterion, source, zipper: source?.trialId === 'bag' }
   }
-  const candidates = savedDiaries(d)
-    .filter((x) => x.category === category)
-    .sort((a, b) => b.createdAt - a.createdAt)
-  for (const diary of candidates) {
-    const retro = diary.retros[diary.retros.length - 1]
-    if (retro) return { kind: 'note', label: '지난 회고', text: retro.text, date: retro.date, source: diary }
-    if (diary.review.trim())
-      return { kind: 'note', label: '지난 후기', text: diary.review, date: diary.date, source: diary }
+  let latest: Memo = null
+  let latestTime = 0
+  for (const diary of saved) {
+    if (diary.category !== category) continue
+    if (
+      diary.decision === 'bought' &&
+      diary.review.trim() &&
+      (!latest || diary.date > latest.date || (diary.date === latest.date && diary.createdAt > latestTime))
+    ) {
+      latest = { kind: 'note', label: '지난 후기', text: diary.review, date: diary.date, source: diary }
+      latestTime = diary.createdAt
+    }
+    for (const retro of diary.retros) {
+      const time = retro.createdAt ?? diary.createdAt
+      if (
+        !retro.text.trim() ||
+        (latest && (retro.date < latest.date || (retro.date === latest.date && time < latestTime)))
+      )
+        continue
+      latest = { kind: 'note', label: '지난 회고', text: retro.text, date: retro.date, source: diary }
+      latestTime = time
+    }
   }
-  return null
+  return latest
 }
 
 export function artFor(title: string, category: Category): ArtKey {

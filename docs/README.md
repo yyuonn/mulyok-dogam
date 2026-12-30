@@ -6,6 +6,8 @@
 - [MVP Service Plan](mulyok-dogam-mvp-service-plan.docx) — 서비스 기획 및 시연 순서
 - [MVP Product Requirements](mulyok-dogam-mvp-prd.docx) — 제품 요구사항 개정판 2.0
 - [MVP Development Plan](mulyok-dogam-mvp-development-plan.md) — 단계별 개발 순서와 완료 기준
+- [Design](mulyok-dogam-design.md) — 색상, 글꼴, 캐릭터와 공통 요소 기준 · [미리보기](mulyok-dogam-design-preview.html) · [전체 화면 시안](mulyok-dogam-full-design.html)
+- [Design Improvement Plan](mulyok-dogam-design-improvement-plan.md) — 확정 디자인과 현재 화면의 차이, 개선 순서와 완료 기준
 - [MVP ASCII Wireframes](mulyok-dogam-mvp-ascii-wireframes.docx) — 화면 구성과 사용자 흐름
 
 ## Requirements Baseline

@@ -1,5 +1,7 @@
 'use client'
 
+import { Clerk } from '../characters'
+
 import { won } from '@/lib/mul/format'
 import { useMul, type CourtTab } from '@/lib/mul/store'
 import type { Trial } from '@/lib/mul/types'
@@ -17,10 +19,28 @@ export function CourtScreen() {
   const { data, courtTab, setCourtTab, push } = useMul()
   const live = data.trials.filter((t) => t.owner === 'other' && !t.decision)
   const mine = data.trials.filter((t) => t.owner === 'me')
-  const joined = data.trials.filter((t) => t.owner === 'other' && t.myVote)
+  const joined = data.trials.filter((t) => t.owner === 'other' && (t.myVote || t.comments.some(c => c.mine)))
+  const reviews = data.trials.filter(t => t.owner === 'other' && t.isExample && t.decision && t.review && !joined.includes(t))
+  const draft = data.diaries.find(d => d.draft && d.trialId)
 
   return (
     <div className="flex flex-col">
+      {courtTab === 'live' && !draft && (
+        <div className="world-print mb-3 flex items-center gap-3 rounded-2xl bg-muted px-4 py-2 [@media(max-height:820px)]:mb-2 [@media(max-height:820px)]:py-0.5">
+          <Clerk className="w-14 [@media(max-height:820px)]:w-11" />
+          <p className="text-sm font-bold"><span className="block text-xs text-primary">지갑 서기 모아</span>오늘의 고민에 한 표 주세요!</p>
+        </div>
+      )}
+      {draft && (
+        <button
+          type="button"
+          className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-dashed border-accent bg-muted px-3 py-3 text-left"
+          onClick={() => push({ name: 'diaryEdit', id: draft.id })}
+        >
+          <span className="min-w-0 truncate font-bold">{draft.title} · {won(draft.price)}</span>
+          <span className="shrink-0 text-sm font-bold text-primary">초안 이어 쓰기</span>
+        </button>
+      )}
       <div role="tablist" aria-label="재판 서류철" className="flex items-end gap-1">
         {TABS.map((t) => {
           const active = courtTab === t.id
@@ -36,8 +56,8 @@ export function CourtScreen() {
               className={cn(
                 'relative min-h-11 flex-1 border border-b-0 px-2 text-[15px] transition-colors focus-visible:outline-2 focus-visible:outline-ring',
                 active
-                  ? 'z-10 -mb-px border-border bg-background pb-px font-black text-foreground'
-                  : 'border-transparent bg-muted text-muted-foreground hover:text-foreground',
+                  ? 'z-10 -mb-px rounded-t-xl border-border bg-card pb-px font-black text-primary'
+                  : 'rounded-t-xl border-transparent text-muted-foreground hover:bg-muted hover:text-foreground',
               )}
             >
               {t.label}
@@ -50,7 +70,7 @@ export function CourtScreen() {
         id="court-panel"
         role="tabpanel"
         aria-labelledby={`court-tab-${courtTab}`}
-        className="border border-border bg-background px-4 pt-4 pb-5"
+        className="rounded-b-xl border border-border bg-card px-4 pt-4 pb-5"
       >
         {courtTab === 'live' &&
           live.map((trial) => (
@@ -77,12 +97,25 @@ export function CourtScreen() {
         )}
 
         {courtTab === 'joined' && (
-          <Ledger
-            trials={joined}
-            empty="아직 참여한 재판이 없어요. 진행 중인 재판에 한 표를 남겨 보세요."
-            onOpen={(id) => push({ name: 'trial', id })}
-            onNew={() => push({ name: 'newTrial' })}
-          />
+          <>
+            <Ledger
+              trials={joined}
+              empty="아직 참여한 재판이 없어요. 한 표나 의견을 남겨 보세요."
+              onOpen={(id) => push({ name: 'trial', id })}
+              onNew={() => push({ name: 'newTrial' })}
+            />
+            {reviews.length > 0 && (
+              <section className="mt-6 border-t border-dashed border-border pt-4">
+                <h2 className="text-sm font-bold text-muted-foreground">종료된 재판 · 예시 후기</h2>
+                {reviews.map(t => (
+                  <PaperButton key={t.id} block variant="quiet" className="justify-between px-0"
+                    onClick={() => push({ name: 'trial', id: t.id })}>
+                    <span>{t.title}</span><span className="text-sm">후기 보기 →</span>
+                  </PaperButton>
+                ))}
+              </section>
+            )}
+          </>
         )}
       </div>
     </div>
@@ -105,7 +138,7 @@ function Ledger({
       {trials.length === 0 ? (
         <p className="py-6 text-center text-[15px] leading-relaxed text-muted-foreground">{empty}</p>
       ) : (
-        <ul className="flex flex-col border-t-2 border-foreground">
+        <ul className="flex flex-col border-t border-border">
           {trials.map((t) => (
             <li key={t.id}>
               <button
@@ -122,6 +155,11 @@ function Ledger({
                   <span className="text-sm text-muted-foreground">
                     {t.category} · <span className="tabular-nums">{won(t.price)}</span>
                   </span>
+                  {t.owner === 'other' && (
+                    <span className="text-sm font-bold text-primary">
+                      {t.myVote ? `내 표 · ${t.myVote === 'buy' ? '사도 좋겠어' : '조금 더 고민해 봐'}` : '의견을 남겼어요'}
+                    </span>
+                  )}
                 </span>
                 {t.decision ? (
                   <Stamp>{t.decision === 'bought' ? '구매' : '보류'}</Stamp>

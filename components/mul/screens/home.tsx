@@ -3,82 +3,40 @@
 import { ArrowRight } from 'lucide-react'
 import { won } from '@/lib/mul/format'
 import { getWorld } from '@/lib/mul/sample-data'
-import { artFor, computeStats } from '@/lib/mul/selectors'
+import { itemFor } from '@/lib/mul/items'
+import { computeStats } from '@/lib/mul/selectors'
 import { useMul } from '@/lib/mul/store'
-import { AsciiArt, PaperButton } from '../primitives'
+import { ItemArt } from '../item-art'
+import { PaperButton } from '../primitives'
+import { Building, WorldScene } from '../world-scene'
 
 const scenes = {
   court: {
-    tag: '01   /   COURT', role: '지갑 판사', quote: '“구경만 할게요”를 증거로 제출하셨네요.',
+    tag: '01   /   COURT', role: '지갑 서기', quote: '“구경만 할게요”를 증거로 제출하셨네요.',
     title: '오늘의 재판 일정', action: '재판 시작하기',
-    art: String.raw`
-           .-=======-.
-   [===]  (  -   -  )    _|_
-     \\    \___^___/    / | \
-      \\___/|  V  |\   (_) (_)
-   ____[___]________\_____|___
-  |  ====    JUDGE    ====    |
-  |___________________________|`,
   },
   lab: {
     tag: '02   /   LAB', role: '물욕 연구원', quote: '실험 대상이 결제 버튼에 접근 중입니다.',
     title: '소비 관찰 일지', action: '연구 기록 보기',
-    art: String.raw`
-     o        .------.       .
-   .  o      ( O--O  )    o
-     __       \__o__/       __
-    |  |      /| \/ |\     |  |
-   /~~~~\    / | +  | \    |oo|
-  /_o__o_\    _|____|_     \__/
- ===============================`,
   },
   village: {
     tag: '03   /   VILLAGE', role: '마을 이장', quote: '주민 여러분, 빈 상자도 분리수거 부탁해요.',
     title: '걸어서 세 칸이면 온 동네', action: '오늘의 일기 쓰기',
-    art: String.raw`
-       _                         _
-   .--( )-.      /\          .--(_)
-   '------'     /__\   __
-       /\       |[]|  /__\     /\
-      /__\      |  |  |[]|    /__\
-    __ || ______|__|__|__|____ || __
-            . . .    (o_o)  [__]
-                     /| |\  /__/`,
   },
   museum: {
     tag: '04   /   MUSEUM', role: '지갑 도슨트', quote: '한때 정말 간절했던 것들의 전시관입니다.',
     title: '나의 전시실', action: '전시 관람하기',
-    art: String.raw`
-               /\
-           ___/  \___
-       ___/   (**)   \___
-   ___/__________________\___
-  |_________ MUSEUM _________|
-    ||  ||   .----.   ||  ||
-    ||  ||   |o  o|   ||  ||
-    ||  ||   | || |   ||  ||
-  __||__||___|_||_|___||__||__
- /____________________________\ `,
   },
   inner: {
     tag: '05   /   INNER SPACE', role: '마음 유령', quote: '필요했던 건 물건일까, 기분 전환일까?',
     title: '마음의 방', action: '내 마음 들여다보기',
-    art: String.raw`
-    +                .    _..._
-         *---.           / .--'
-          \   *         | (    +
-   .       +    .---.    \ '--.
-               /     \    '---'
-        .     | o   o |     *
-    *         |   .   |
-       .      /_/\/\__\     .`,
   },
 }
 
 const buildings = [
-  { name: '법원', tab: 'court', art: '   /\\   \n /____\\ \n ||  || \n ====== ' },
-  { name: '우리 집', tab: 'diary', art: '   /\\   \n  /  \\  \n /____\\ \n |[]__| ' },
-  { name: '박물관', tab: 'dex', art: '  ____  \n /____\\ \n |I||I| \n ====== ' },
+  { name: '법원', tab: 'court' },
+  { name: '우리 집', tab: 'diary' },
+  { name: '박물관', tab: 'dex' },
 ] as const
 
 export function HomeScreen() {
@@ -110,16 +68,16 @@ export function HomeScreen() {
 
   return (
     <div className="flex flex-col gap-5 break-keep">
-      <section className="border-y-2 border-foreground">
+      <section className="border-y border-border">
         <div className="flex items-center justify-between border-b border-dashed border-border py-2 text-xs font-bold">
           <span className="tracking-widest">물욕도감</span>
           <span className="font-mono text-accent">{scene.tag}</span>
         </div>
-        <div className="world-print flex justify-center py-6">
-          <pre aria-hidden="true" className="font-mono text-[clamp(13px,4vw,17px)] leading-[1.15] font-bold text-primary">{scene.art.trimEnd().slice(1)}</pre>
+        <div className="py-3">
+          <WorldScene id={id} />
         </div>
         <div className="flex items-center gap-3 border-t border-dashed border-border py-3">
-          <span className="shrink-0 border border-accent px-2 py-1 text-xs font-bold text-accent">{scene.role}</span>
+          <span className="shrink-0 rounded-full border border-accent px-2.5 py-1 text-xs font-bold text-accent">{scene.role}</span>
           <p className="font-hand text-[23px] leading-tight">{scene.quote}</p>
         </div>
       </section>
@@ -133,7 +91,7 @@ export function HomeScreen() {
                 if (b.tab === 'diary') setDiaryFilter('all')
                 goTab(b.tab)
               }}>
-                <pre aria-hidden="true" className="mb-2 font-mono text-sm leading-none text-primary">{b.art}</pre>
+                <Building id={b.tab} />
                 {b.name}
               </button>
             ))}
@@ -158,11 +116,11 @@ export function HomeScreen() {
           </dl>
         )}
         {id === 'museum' && (latest ? (
-          <button type="button" onClick={() => push({name:'diaryDetail', id:latest.id})} className="flex items-center justify-center gap-4 border-b-4 border-foreground bg-muted py-3">
-            <AsciiArt art={artFor(latest.title,latest.category)} size="xs" />
+          <button type="button" onClick={() => push({name:'diaryDetail', id:latest.id})} className="flex items-center justify-center gap-4 rounded-xl bg-muted py-3">
+            <ItemArt kind={itemFor(latest.title, latest.category)} className="w-20" />
             <span className="max-w-[58%] truncate font-bold">{latest.title}<br/><small>{latest.decision === 'bought' ? '샀어요' : '안 샀어요'} · 총 {saved.length}점</small></span>
           </button>
-        ) : <p className="border-b-4 border-foreground bg-muted py-4 text-center">현재 전시 중인 작품 〈선반〉 · 작자 미상</p>)}
+        ) : <p className="rounded-xl bg-muted py-4 text-center">현재 전시 중인 작품 〈선반〉 · 작자 미상</p>)}
         {id === 'inner' && (
           <p className="ruled line-clamp-3 break-words leading-8">{feeling ? feeling.retros.at(-1)?.text || feeling.feeling : '아직은 고요해요. 오늘의 마음을 일기에 남겨 보세요.'}</p>
         )}
