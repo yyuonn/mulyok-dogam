@@ -12,10 +12,11 @@ const KEY = '11111111-1111-4111-8111-111111111111'
 
 test('로그인은 필요한 설정이 모두 있을 때만 켜진다', async (t) => {
   t.mock.method(console, 'warn', () => {})
-  const full = { DATABASE_URL: 'a', GOOGLE_CLIENT_ID: 'b', GOOGLE_CLIENT_SECRET: 'c', BETTER_AUTH_SECRET: 'd', NODE_ENV: 'test' as const }
+  const full = { DATABASE_URL: 'a', GOOGLE_CLIENT_ID: '1-b.apps.googleusercontent.com', GOOGLE_CLIENT_SECRET: 'c', BETTER_AUTH_SECRET: 'd', NODE_ENV: 'test' as const }
   assert.equal(loginReady(full), true)
   for (const name of ['DATABASE_URL', 'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'BETTER_AUTH_SECRET'])
     assert.equal(loginReady({ ...full, [name]: '' }), false)
+  assert.equal(loginReady({ ...full, GOOGLE_CLIENT_ID: 'GOCSPX-misplaced-secret' }), false)
   assert.equal((await handleAuth(request('POST'), null)).status, 404)
   assert.equal(await userOf(request('GET', { cookie: 'better-auth.session_token=x' }), null), null)
   const broken = Promise.reject(Error('down'))

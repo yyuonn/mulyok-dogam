@@ -3,9 +3,10 @@ import { Pool } from '@neondatabase/serverless'
 
 const sha = (text: string) => createHash('sha256').update(text).digest('hex')
 
-// Login is offered only where every part of it is configured.
+// Login is offered only where every part of it is configured. The client ID is visible in Google's login
+// address, so anything that does not look like one, such as a secret pasted in its place, keeps login off.
 export function loginReady(env: NodeJS.ProcessEnv = process.env) {
-  return !!(env.DATABASE_URL && env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET && env.BETTER_AUTH_SECRET)
+  return !!(env.DATABASE_URL && /^[\w-]+\.apps\.googleusercontent\.com$/.test(env.GOOGLE_CLIENT_ID ?? '') && env.GOOGLE_CLIENT_SECRET && env.BETTER_AUTH_SECRET)
 }
 
 // Loaded on first use, so visitors who never log in do not wait for it.
