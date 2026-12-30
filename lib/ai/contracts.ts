@@ -128,7 +128,7 @@ export const inputs = {
     }),
 }
 const lines = z.array(field(200)).max(6)
-const outputs = {
+export const outputs = {
   clerk: z.strictObject({ buy: lines, wait: lines, issue: field(250) }),
   diary: z.strictObject({ decision: choice, draft: field(300).min(150) }),
   witness: z.strictObject({

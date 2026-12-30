@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { inputs, scopeKey, sensitive, validateResult, type Feature, type Input } from '../lib/ai/contracts'
 import { analysisInput, witnessInput } from '../lib/ai/prepare'
-import { deploymentMode, handleAI } from '../lib/ai/server'
+import { deploymentMode, handleAI, responseSchema } from '../lib/ai/server'
 import { addComment, voteTrial } from '../lib/mul/actions'
 import { openStorage } from '../lib/mul/storage'
 import { fresh, ticket } from './fixtures'
@@ -143,6 +143,22 @@ test('sensitive inputs and field-specific grants', () => {
   assert.equal(scopeKey('mock', 'diary', diary), scopeKey('mock', 'diary', { ...diary, style: '담백' }))
   assert.notEqual(scopeKey('mock', 'diary', diary), scopeKey('mock', 'diary', { ...diary, reason: '필요' }))
   assert.notEqual(scopeKey('mock', 'diary', diary), scopeKey('adult-kr', 'diary', diary))
+})
+
+test('the answer shape sent to Gemini fixes the analysis figures', () => {
+  const { properties } = responseSchema('analysis', analysis) as { properties: Record<string, { enum?: unknown[] }> }
+  const { type, evidence, value } = properties
+  const answer = { title: '관찰', observation: '기록이 이어졌어요.', action: '이유를 적어 보세요.' }
+  assert.ok(
+    validateResult('analysis', analysis, {
+      ...answer,
+      type: type.enum?.[0],
+      evidence: evidence.enum?.[0],
+      value: value.enum?.[0],
+    }),
+  )
+  for (const [feature, input] of Object.entries({ clerk, diary, witness }))
+    assert.ok(Object.keys((responseSchema(feature as Feature, input)).properties).length)
 })
 
 // All names are invented.

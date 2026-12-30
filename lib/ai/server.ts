@@ -1,5 +1,6 @@
+import { z } from 'zod'
 import { profile } from './profile'
-import { inputs, validateResult, type Feature, type Input, type Mode } from './contracts'
+import { inputs, outputs, validateResult, type Feature, type Input, type Mode } from './contracts'
 
 export function deploymentMode(host: string | null): Mode {
   const mode = process.env.MULYOK_AI_MODE
@@ -16,7 +17,7 @@ const prompts: Record<Feature, string> = {
   clerk:
     '댓글에 있는 근거만 정리하고 판결하지 마세요. 없는 의견은 빈 배열로 두세요. {"buy":["찬성 근거"],"wait":["보류 근거"],"issue":"주요 쟁점"}',
   diary:
-    '선택을 그대로 유지하세요. 제공한 사실과 문체로 150~300자의 한국어 일기를 쓰세요. 다른 선택, 사용 경험이나 점수를 만들지 마세요. 감성은 밝힌 마음 중심, 담백은 시간순, 유머는 물건을 소재로 가볍게 쓰세요. {"decision":"bought 또는 skipped","draft":"본문"}',
+    '선택을 그대로 유지하세요. 입력에 적힌 사실만으로 한국어 일기를 8문장, 공백 포함 240자 안팎으로 쓰세요. 200자보다 짧거나 280자보다 길면 안 됩니다. 입력에 없는 장소, 시간, 날씨, 행동, 대화, 구매 과정, 물건의 크기나 특징, 사용 장면, 점수는 지어내지 마세요. 산 이유나 예전 물건의 상태도 입력에 없으면 쓰지 마세요. 적힌 사실이 적으면 결정한 지금의 생각과 나중에 돌아볼 질문으로 분량을 채우세요. 감성은 밝힌 마음 중심, 담백은 짧고 차분하게, 유머는 물건 이름과 고민하는 나를 소재로 가볍게 쓰되 과장도 사실처럼 쓰지 마세요. {"decision":"bought 또는 skipped","draft":"본문"}',
   witness:
     '후보 중 관련 있는 임시 번호 최대 세 개를 중복 없이 고르고 질문 하나를 만드세요. 적합한 후보가 없으면 matches는 빈 배열로 두세요. {"matches":[{"number":1,"reason":"이유"}],"question":"질문"}',
   analysis:
@@ -66,6 +67,20 @@ function demo(input: Input<Feature>, version: string | null) {
   }
   draft += ending
   return { decision: input.decision, draft }
+}
+
+// Tells Gemini the exact shape. The analysis type and figures are already decided by the app's own rules.
+export function responseSchema(feature: Feature, input: Input<Feature>) {
+  const schema = z.toJSONSchema(outputs[feature]) as { properties: Record<string, object> }
+  if ('months' in input) {
+    const { type, evidence, value } = profile(input)
+    Object.assign(schema.properties, {
+      type: { type: 'string', enum: [type] },
+      evidence: { type: 'string', enum: [evidence] },
+      value: { type: 'integer', enum: [value] },
+    })
+  }
+  return schema
 }
 
 const reply = (status: number, body: unknown) =>
@@ -118,6 +133,7 @@ export async function handleAI(feature: Feature, req: Request) {
   const key = process.env.GEMINI_API_KEY?.trim()
   const model = process.env.GEMINI_MODEL?.trim()
   if (!key || !model || !/^gemini-[a-zA-Z0-9.-]+$/.test(model)) return failure(503)
+  // Logs hold only the feature, model, status and length: never keys, requests or responses.
   const timeout = AbortSignal.timeout(30000)
   try {
     const res = await fetch(
@@ -140,34 +156,34 @@ export async function handleAI(feature: Feature, req: Request) {
             ],
           },
           contents: [{ role: 'user', parts: [{ text: JSON.stringify(input) }] }],
-          generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 2048 },
+          // Thinking counts toward the token limit and the timeout, so keep it short.
+          generationConfig: {
+            responseMimeType: 'application/json',
+            responseJsonSchema: responseSchema(feature, input),
+            maxOutputTokens: 2048,
+            thinkingConfig: { thinkingLevel: 'low' },
+          },
         }),
       },
     )
     if (!res.ok) {
-      if (process.env.NODE_ENV === 'development')
-        console.warn('[ai] upstream status', feature, model, res.status)
+      console.warn('[ai] upstream status', feature, model, res.status)
       return failure(res.status === 429 ? 429 : res.status === 504 ? 504 : 502)
     }
     const candidate = (await res.json()).candidates?.[0]
     if (candidate?.finishReason !== 'STOP') {
-      if (process.env.NODE_ENV === 'development')
-        console.warn('[ai] finishReason', feature, model, candidate?.finishReason)
+      console.warn('[ai] finishReason', feature, model, candidate?.finishReason)
       return failure(502)
     }
     const raw = JSON.parse(candidate.content.parts[0].text)
     const result = validateResult(feature, input, raw)
-    if (!result && process.env.NODE_ENV === 'development') {
+    if (!result) {
       const draftLen = typeof raw?.draft === 'string' ? raw.draft.length : null
-      console.warn('[ai] validateResult failed', feature, model, {
-        keys: raw && typeof raw === 'object' ? Object.keys(raw) : typeof raw,
-        draftLen,
-      })
+      console.warn('[ai] validateResult failed', feature, model, draftLen)
     }
     return result ? reply(200, result) : failure(502)
   } catch (err) {
-    if (process.env.NODE_ENV === 'development')
-      console.warn('[ai] exception', feature, model, err instanceof Error ? err.name : 'unknown')
+    console.warn('[ai] exception', feature, model, err instanceof Error ? err.name : 'unknown')
     return failure(timeout.aborted || (err instanceof Error && err.name === 'TimeoutError') ? 504 : 502)
   }
 }
