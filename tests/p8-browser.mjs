@@ -32,6 +32,7 @@ async function opening() {
     if (simulateLimit) return route.fulfill({ status: 429, json: { error: 'unavailable' } })
     return route.continue()
   })
+  await page.route('**/api/court**', route => route.fulfill({ json: { entries: [] } }))
   await page.route('https://generativelanguage.googleapis.com/**', route => {
     errors.push('direct request')
     return route.abort()

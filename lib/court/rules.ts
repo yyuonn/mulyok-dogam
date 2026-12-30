@@ -1,6 +1,6 @@
 import { blockedText, cleanText } from '../guestbook/rules'
 import { CATEGORIES } from '../mul/sample-data'
-import type { Category, Decision } from '../mul/types'
+import type { Category, Decision, Vote } from '../mul/types'
 
 export interface SharedInput {
   title: string
@@ -14,10 +14,14 @@ export interface SharedTrial extends SharedInput {
   decision: Decision | null
   createdAt: string
   mine: boolean
+  buy: number
+  wait: number
+  myVote: Vote | null
 }
 
 export const SHARED_LIST_LIMIT = 50
 export const SHARED_PER_DAY = 5
+export const VOTES_PER_MINUTE = 200
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 // Returns only the four fields that may become public, whatever else the input carries.

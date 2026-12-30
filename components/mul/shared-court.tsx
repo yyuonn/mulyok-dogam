@@ -1,13 +1,14 @@
 'use client'
 
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
-import { fetchShared, publish, sendDecision, unpublish } from '@/lib/court/client'
+import { fetchShared, publish, readShared, sendDecision, sendVote, unpublish } from '@/lib/court/client'
 import { checkShared, type SharedTrial } from '@/lib/court/rules'
 import { linkShared, markSharedDecision } from '@/lib/mul/actions'
 import { won } from '@/lib/mul/format'
 import { itemFor } from '@/lib/mul/items'
 import { useMul } from '@/lib/mul/store'
-import type { Trial } from '@/lib/mul/types'
+import type { Trial, Vote } from '@/lib/mul/types'
+import { Tally, VoteButtons } from './case-sheet'
 import { ItemArt } from './item-art'
 import { ExampleTag, PaperButton, Stamp } from './primitives'
 
@@ -37,6 +38,19 @@ export function SharePanel({ trial }: { trial: Trial }) {
   const busy = useRef(false)
   const [sending, setSending] = useState(false)
   const [error, setError] = useState('')
+  const [votes, setVotes] = useState<SharedTrial | null>(null)
+  const { id, sharedId } = trial
+
+  const load = useCallback(async () => {
+    if (!shared || !sharedId) return
+    const entry = await readShared(sharedId)
+    if (entry === 'missing') update((d) => linkShared(d, id, null))
+    else setVotes(entry === 'failed' ? null : entry)
+  }, [shared, sharedId, id, update])
+  useEffect(() => {
+    setVotes(null)
+    void load()
+  }, [load])
 
   if (!shared || trial.isExample) return null
   if (!trial.sharedId && (trial.visibility === 'private' || trial.decision)) return null
@@ -83,7 +97,20 @@ export function SharePanel({ trial }: { trial: Trial }) {
             ? '결정을 아직 공개하지 못했어요. 화면을 옮기면 다시 보내요.'
             : '재판소의 다른 사람들도 이 고민을 볼 수 있어요. 내용을 고치려면 공개를 먼저 취소해 주세요.'}
       </p>
+      {trial.sharedId && (
+        <div className="w-full">
+          {votes ? (
+            <Tally buy={votes.buy} wait={votes.wait} hideRatio={!(votes.buy + votes.wait)} />
+          ) : (
+            <p className="text-sm text-muted-foreground">투표 결과를 아직 불러오지 못했어요.</p>
+          )}
+          <PaperButton variant="quiet" className="px-0" onClick={() => void load()}>
+            투표 새로 보기
+          </PaperButton>
+        </div>
+      )}
       <PaperButton
+        className={trial.sharedId ? 'px-0' : undefined}
         variant={trial.sharedId ? 'quiet' : 'outline'}
         onClick={() => {
           setError('')
@@ -102,7 +129,7 @@ export function SharePanel({ trial }: { trial: Trial }) {
         </h2>
         <div className="my-4 flex flex-col gap-3 text-[15px] leading-relaxed">
           {trial.sharedId ? (
-            <p>재판소에서 이 고민이 바로 삭제돼요. 내 재판과 일기는 그대로 남아요.</p>
+            <p>재판소에서 이 고민과 받은 투표가 바로 삭제돼요. 내 재판과 일기는 그대로 남아요.</p>
           ) : (
             <>
               <div className="rounded-xl bg-muted px-3 py-2">
@@ -138,22 +165,28 @@ export function SharePanel({ trial }: { trial: Trial }) {
   )
 }
 
-export function SharedList() {
+export function SharedList({ view = 'all' }: { view?: 'all' | 'joined' }) {
   const { shared, data, push } = useMul()
   const [entries, setEntries] = useState<SharedTrial[] | null>(null)
   const [failed, setFailed] = useState(false)
 
+  // Kept here because a row moves to the closed list, and starts over, when its trial is decided.
+  const [notices, setNotices] = useState<Record<string, string>>({})
+
   const load = useCallback(async () => {
     setFailed(false)
-    const list = await fetchShared()
+    const list = await fetchShared(view)
     if (list) setEntries(list)
     else setFailed(true)
-  }, [])
+  }, [view])
   useEffect(() => {
     if (shared) void load()
   }, [shared, load])
 
   if (!shared) return null
+  const joined = view === 'joined'
+  // The example trials already explain an empty list here.
+  if (joined && !failed && !entries?.length) return null
   const open = entries?.filter((x) => !x.decision) ?? []
   const closed = entries?.filter((x) => x.decision) ?? []
   const row = (x: SharedTrial) => (
@@ -163,12 +196,15 @@ export function SharedList() {
       localId={data.trials.find((t) => t.sharedId === x.id)?.id}
       onOpen={(id) => push({ name: 'trial', id })}
       onRemoved={() => setEntries((list) => list?.filter((y) => y.id !== x.id) ?? null)}
+      notice={notices[x.id]}
+      setNotice={(text) => setNotices((all) => ({ ...all, [x.id]: text }))}
+      onChanged={(next) => setEntries((list) => list?.map((y) => (y.id === next.id ? next : y)) ?? null)}
     />
   )
   return (
     <section aria-labelledby="shared-h" className="mt-6 flex flex-col gap-2 break-keep">
       <h2 id="shared-h" className="text-xl font-black">
-        모두의 고민
+        {joined ? '투표한 고민' : '모두의 고민'}
       </h2>
       {failed ? (
         <div className="flex flex-col items-start rounded-2xl bg-muted px-4 py-3">
@@ -182,7 +218,8 @@ export function SharedList() {
       ) : !entries ? (
         <p className="text-[15px] text-muted-foreground">불러오는 중이에요.</p>
       ) : (
-        !open.length && (
+        !open.length &&
+        !joined && (
           <p className="text-[15px] leading-relaxed text-muted-foreground">
             지금은 공개된 고민이 없어요. 내 재판에서 첫 고민을 공개해 보세요.
           </p>
@@ -204,12 +241,19 @@ function SharedRow({
   localId,
   onOpen,
   onRemoved,
+  onChanged,
+  notice,
+  setNotice,
 }: {
   entry: SharedTrial
   localId?: string
   onOpen: (id: string) => void
   onRemoved: () => void
+  onChanged: (next: SharedTrial) => void
+  notice?: string
+  setNotice: (text: string) => void
 }) {
+  const voting = useRef(false)
   const [asking, setAsking] = useState(false)
   const [sending, setSending] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -224,8 +268,25 @@ function SharedRow({
     else setFailed(true)
   }
 
+  async function vote(v: Vote) {
+    if (voting.current || entry.myVote === v) return
+    voting.current = true
+    setNotice('')
+    const result = await sendVote(entry.id, v)
+    if (typeof result === 'object') onChanged(result)
+    else if (result === 'missing') setNotice('올린 사람이 삭제한 고민이에요.')
+    else if (result === 'closed') {
+      const latest = await readShared(entry.id)
+      if (typeof latest === 'object') onChanged(latest)
+      setNotice('투표를 받지 않는 고민이에요. 방금 결정이 났을 수 있어요.')
+    } else setNotice('투표하지 못했어요. 잠시 뒤에 다시 눌러 주세요.')
+    voting.current = false
+  }
+
+  const showTally = entry.mine || entry.decision || entry.myVote
   return (
-    <li className="flex items-start gap-3 py-3">
+    <li className="py-3">
+      <div className="flex items-start gap-3">
       <ItemArt kind={itemFor(entry.title, entry.category)} className="w-14 shrink-0" />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
@@ -271,6 +332,21 @@ function SharedRow({
               공개한 고민 삭제
             </PaperButton>
           ))}
+      </div>
+      </div>
+      <div className="mt-3 flex flex-col gap-3 empty:hidden">
+        {!entry.mine && !entry.decision && (
+          <VoteButtons label={`${entry.title} 투표`} value={entry.myVote} onVote={(v) => void vote(v)} />
+        )}
+        {entry.myVote && (
+          <p className="text-sm font-bold text-primary">
+            ✓ 내 표 · {entry.myVote === 'buy' ? '사도 좋겠어' : '조금 더 고민해 봐'}
+          </p>
+        )}
+        {showTally && <Tally buy={entry.buy} wait={entry.wait} hideRatio={!(entry.buy + entry.wait)} />}
+        <p role="status" className="text-sm font-bold empty:hidden">
+          {notice}
+        </p>
       </div>
     </li>
   )

@@ -12,3 +12,13 @@ create table if not exists shared_trials (
 );
 create index if not exists shared_trials_created_at on shared_trials (created_at desc);
 create index if not exists shared_trials_owner on shared_trials (owner_hash, created_at desc);
+
+-- One vote per browser. Votes disappear together with their trial.
+create table if not exists shared_votes (
+  trial_id uuid not null references shared_trials (id) on delete cascade,
+  voter_hash text not null,
+  vote text not null check (vote in ('buy', 'wait')),
+  created_at timestamptz not null default now(),
+  primary key (trial_id, voter_hash)
+);
+create index if not exists shared_votes_created_at on shared_votes (created_at desc);

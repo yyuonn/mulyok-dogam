@@ -17,13 +17,14 @@ await db.exec(ddl)
 await db.exec(ddl)
 const store = courtStore(async (strings, ...values) => (await db.sql(strings, ...values)).rows)
 const rows = async () => (await db.query('select * from shared_trials order by created_at')).rows
-const send = (method, id, body, key) => {
-  const req = new Request(url + '/api/court', {
+const send = (method, id, body, key, query = '') => {
+  const req = new Request(url + '/api/court' + query, {
     method,
     headers: { host: new URL(url).host, origin: url, 'content-type': 'application/json', ...(key && { 'x-mulyok-key': key }) },
     body: body === undefined ? undefined : body,
   })
-  return method === 'GET' ? api.listShared(store, req)
+  if (method === 'PUT') return api.voteShared(store, req, id)
+  return method === 'GET' ? (id ? api.readShared(store, req, id) : api.listShared(store, req))
     : method === 'POST' ? api.publishShared(store, req)
       : method === 'PATCH' ? api.decideShared(store, req, id) : api.removeShared(store, req, id)
 }
@@ -41,7 +42,7 @@ async function person(width, world) {
     if (r.method() === 'POST') state.posts++
     if (state.down) return route.abort()
     const id = new URL(r.url()).pathname.split('/')[3]
-    const res = await send(r.method(), id, r.postData() ?? undefined, r.headers()['x-mulyok-key'])
+    const res = await send(r.method(), id, r.postData() ?? undefined, r.headers()['x-mulyok-key'], new URL(r.url()).search)
     await new Promise((x) => setTimeout(x, 60))
     return route.fulfill({ status: res.status, contentType: 'application/json', body: await res.text() })
   })
@@ -62,7 +63,7 @@ async function person(width, world) {
         return found
       })
       assert.deepEqual(issues, [], label)
-      if (['list', 'closed'].includes(label)) await p.locator('#shared-h').evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().top + scrollY - 70))
+      if (['list', 'closed', 'voted', 'joined'].includes(label)) await p.locator('#shared-h').evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().top + scrollY - 70))
       if (process.env.CAPTURE_DIR) await p.screenshot({ path: `${process.env.CAPTURE_DIR}/court-${label}-${width}.png` })
     },
     post: async (title, worry, scope = '전체 공개') => {
@@ -127,6 +128,44 @@ try {
   const seen = await (await send('GET')).text()
   assert(!seen.includes(row.owner_hash) && !seen.includes('owner') && JSON.parse(seen).entries[0].price === 9007199254740991)
 
+  // Voting: hidden until voted, one vote however often it is pressed, kept after a reload.
+  const ballot = b.p.getByRole('group', { name: TITLE + ' 투표' })
+  const tally = (who, buy, wait) => who.p.getByRole('group', { name: `사도 좋겠어 ${buy}표, 조금 더 고민해 봐 ${wait}표`, exact: true })
+  const votes = async () => (await db.query('select vote from shared_votes')).rows.map((x) => x.vote)
+  assert.equal(await tally(b, 0, 0).count(), 0)
+  b.state.down = true
+  await ballot.getByText('사도 좋겠어').click()
+  await b.p.getByText(/투표하지 못했어요/).waitFor()
+  assert.deepEqual(await votes(), [])
+  b.state.down = false
+  await ballot.getByText('사도 좋겠어').dblclick()
+  await tally(b, 1, 0).waitFor()
+  await b.audit('voted')
+  await ballot.getByText('조금 더 고민해 봐').click()
+  await tally(b, 0, 1).waitFor()
+  assert.deepEqual(await votes(), ['wait'])
+  assert.equal((await b.data()).trials.some((t) => t.title === TITLE), false)
+  await b.p.reload()
+  await b.court(); await b.click('참여한 재판')
+  await b.text('투표한 고민').waitFor()
+  await tally(b, 0, 1).waitFor()
+  await b.audit('joined')
+  await a.button('투표 새로 보기').click()
+  await tally(a, 0, 1).waitFor()
+  await a.audit('counts')
+  // Owners cannot vote on their own trial, and strangers voting at once are all counted.
+  const cast = (key, vote) => send('PUT', row.id, JSON.stringify({ vote }), key)
+  assert.equal((await cast(key, 'buy')).status, 403)
+  const voter = (n) => '55555555-5555-4555-8555-' + String(n).padStart(12, '0')
+  const cast30 = await Promise.all(Array.from({ length: 30 }, (_, n) => cast(voter(n % 10), n % 2 ? 'buy' : 'wait')))
+  assert(cast30.every((r) => r.status === 200))
+  assert.equal((await votes()).length, 11)
+  await db.exec("delete from shared_votes where voter_hash in (select voter_hash from shared_votes where created_at > (select min(created_at) from shared_votes))")
+  assert.deepEqual(await votes(), ['wait'])
+  // This screen was opened before the decision below, so its vote arrives too late.
+  await b.live()
+  await b.text(TITLE).waitFor()
+
   // A decision made offline is sent later.
   a.state.down = true
   await a.click('지금 결정하기'); await a.click('안 샀어요'); await a.click('나중에 쓰기')
@@ -134,7 +173,12 @@ try {
   a.state.down = false
   await a.mine(TITLE)
   await a.p.getByText(/다른 사람들도 이 고민을 볼 수 있어요/).waitFor()
+  await a.p.getByRole('group', { name: '사도 좋겠어 0표, 조금 더 고민해 봐 1표' }).waitFor()
   assert.equal((await rows())[0].decision, 'skipped')
+  await ballot.getByText('사도 좋겠어').click()
+  await b.p.getByText(/투표를 받지 않는 고민이에요/).waitFor()
+  assert.deepEqual(await votes(), ['wait'])
+  assert.equal((await cast(voter(99), 'buy')).status, 409)
   await b.live()
   await b.text('결정이 끝난 고민').waitFor()
   await b.text('보류').waitFor()
@@ -152,6 +196,8 @@ try {
   await a.button('삭제하기').click()
   await a.text('+ 내 고민 올리기').first().waitFor()
   assert.deepEqual(await rows(), [])
+  assert.deepEqual(await votes(), [])
+  assert.equal((await cast(voter(1), 'buy')).status, 404)
   assert(!(await a.data()).trials.some((t) => t.title === TITLE))
   await b.live()
   await b.p.getByText(/지금은 공개된 고민이 없어요/).waitFor()

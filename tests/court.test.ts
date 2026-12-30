@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { checkShared, type SharedTrial } from '../lib/court/rules'
 import { courtStore } from '../lib/court/database'
-import { decideShared, listShared, publishShared, removeShared, type CourtStore } from '../lib/court/server'
+import { decideShared, listShared, publishShared, readShared, removeShared, voteShared, type CourtStore } from '../lib/court/server'
 import { decideTrial, editTrial, linkShared, markSharedDecision, postTrial } from '../lib/mul/actions'
 import { restore } from '../lib/mul/storage'
 import { fresh } from './fixtures'
@@ -40,8 +40,10 @@ test('공개할 고민은 정해진 네 항목만 남기고 연락처와 잘못�
 
 test('재판소 서버는 원문 열쇠를 저장소에 넘기지 않고 잘못된 요청을 막는다', async () => {
   const seen: unknown[] = []
-  const entry: SharedTrial = { ...input, id: ID, decision: null, createdAt: '2026-12-30T00:00:00.000Z', mine: true }
+  const entry: SharedTrial = { ...input, id: ID, decision: null, createdAt: '2026-12-30T00:00:00.000Z', mine: true, buy: 0, wait: 0, myVote: null }
   const store: CourtStore = {
+    read: async () => null,
+    vote: async (voter) => (seen.push(voter), 'closed'),
     list: async (owner) => (seen.push(owner), [entry]),
     add: async (owner, value) => (seen.push(owner, value), entry),
     decide: async (owner) => (seen.push(owner), 'denied'),
@@ -60,11 +62,16 @@ test('재판소 서버는 원문 열쇠를 저장소에 넘기지 않고 잘못�
     [removeShared(store, request('DELETE', undefined, null), ID), 400],
   ]
   for (const [res, status] of bad) assert.equal((await res).status, status)
+  for (const [body, key, id] of [[{ vote: 'x' }, A, ID], [{ vote: ['buy'] }, A, ID], [{ vote: 'buy' }, null, ID], [{ vote: 'buy' }, A, 'x']] as const)
+    assert.equal((await voteShared(store, request('PUT', body, key), id)).status, 400)
+  assert.equal((await voteShared(store, request('PUT', { vote: 'buy' }, A, { origin: 'https://example.org' }), ID)).status, 403)
   assert.deepEqual(seen, [])
   assert.equal((await publishShared(store, request('POST', { ...input, secret: 1 }))).status, 201)
   assert.deepEqual(seen[1], input)
   assert.equal((await decideShared(store, request('PATCH', { decision: 'bought' }, B), ID)).status, 403)
   assert.equal((await removeShared(store, request('DELETE'), ID)).status, 404)
+  assert.equal((await readShared(store, request('GET'), ID)).status, 404)
+  assert.equal((await voteShared(store, request('PUT', { vote: 'buy' }, B), ID)).status, 409)
   assert.equal((await listShared(store, request('GET', undefined, null))).status, 200)
   assert.equal(seen.at(-1), null)
   assert(!JSON.stringify(seen).includes(A) && !JSON.stringify(seen).includes(B))

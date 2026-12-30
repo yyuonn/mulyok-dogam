@@ -107,6 +107,7 @@ export function CourtScreen() {
               onOpen={(id) => push({ name: 'trial', id })}
               onNew={() => push({ name: 'newTrial' })}
             />
+            <SharedList key="joined" view="joined" />
             {reviews.length > 0 && (
               <section className="mt-6 border-t border-dashed border-border pt-4">
                 <h2 className="text-sm font-bold text-muted-foreground">종료된 재판 · 예시 후기</h2>

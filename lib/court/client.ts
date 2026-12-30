@@ -1,4 +1,4 @@
-import type { Decision } from '../mul/types'
+import type { Decision, Vote } from '../mul/types'
 import { UUID, type SharedInput, type SharedTrial } from './rules'
 
 // Proves which published trials belong to this browser. It is separate from the records,
@@ -37,8 +37,8 @@ async function call(path: string, method: string, body?: unknown, create = false
   }
 }
 
-export async function fetchShared(): Promise<SharedTrial[] | null> {
-  const res = await call('', 'GET')
+export async function fetchShared(view: 'all' | 'joined' = 'all'): Promise<SharedTrial[] | null> {
+  const res = await call(view === 'joined' ? '?view=joined' : '', 'GET')
   return res?.ok ? ((await res.json()).entries as SharedTrial[]) : null
 }
 
@@ -67,4 +67,16 @@ export async function sendDecision(id: string, decision: Decision | null): Promi
   if (res?.ok) return 'done'
   if (res?.status === 404) return 'missing'
   return res?.status === 403 || res?.status === 400 ? 'denied' : 'failed'
+}
+
+export async function readShared(id: string): Promise<SharedTrial | 'missing' | 'failed'> {
+  const res = await call('/' + id, 'GET')
+  if (res?.ok) return (await res.json()).entry
+  return res?.status === 404 ? 'missing' : 'failed'
+}
+
+export async function sendVote(id: string, vote: Vote): Promise<SharedTrial | 'missing' | 'closed' | 'failed'> {
+  const res = await call('/' + id + '/vote', 'PUT', { vote }, true)
+  if (res?.ok) return (await res.json()).entry
+  return res?.status === 404 ? 'missing' : res?.status === 409 ? 'closed' : 'failed'
 }

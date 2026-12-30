@@ -73,6 +73,45 @@ export function Tally({ buy, wait, hideRatio }: { buy: number; wait: number; hid
   )
 }
 
+const VOTES: { v: Vote; label: string }[] = [
+  { v: 'buy', label: '사도 좋겠어' },
+  { v: 'wait', label: '조금 더 고민해 봐' },
+]
+
+export function VoteButtons({
+  value,
+  onVote,
+  label = '배심원 투표',
+}: {
+  value: Vote | null
+  onVote: (v: Vote) => void
+  label?: string
+}) {
+  return (
+    <div className="grid grid-cols-1 gap-2 min-[350px]:grid-cols-2" role="group" aria-label={label}>
+      {VOTES.map((o) => {
+        const active = value === o.v
+        return (
+          <button
+            key={o.v}
+            type="button"
+            aria-pressed={active}
+            onClick={() => onVote(o.v)}
+            className={cn(
+              'min-h-12 rounded-xl border px-1 text-[15px] min-[380px]:text-base font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+              active
+                ? 'border-primary bg-primary text-primary-foreground underline underline-offset-4'
+                : 'border-primary bg-card text-primary hover:bg-muted',
+            )}
+          >
+            {o.label}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
 export function VotePanel({ trial }: { trial: Trial }) {
   const { data, update } = useMul()
   const [quip, setQuip] = useState(false)
@@ -86,34 +125,9 @@ export function VotePanel({ trial }: { trial: Trial }) {
     setQuip(showQuip)
   }
 
-  const options: { v: Vote; label: string }[] = [
-    { v: 'buy', label: '사도 좋겠어' },
-    { v: 'wait', label: '조금 더 고민해 봐' },
-  ]
-
   return (
     <div className="mt-5 flex flex-col gap-4 [@media(max-height:820px)]:mt-4">
-      <div className="grid grid-cols-1 gap-2 min-[350px]:grid-cols-2" role="group" aria-label="배심원 투표">
-        {options.map((o) => {
-          const active = trial.myVote === o.v
-          return (
-            <button
-              key={o.v}
-              type="button"
-              aria-pressed={active}
-              onClick={() => vote(o.v)}
-              className={cn(
-                'min-h-12 rounded-xl border px-1 text-[15px] min-[380px]:text-base font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
-                active
-                  ? 'border-primary bg-primary text-primary-foreground underline underline-offset-4'
-                  : 'border-primary bg-card text-primary hover:bg-muted',
-              )}
-            >
-              {o.label}
-            </button>
-          )
-        })}
-      </div>
+      <VoteButtons value={trial.myVote} onVote={vote} />
       <p role="status" className="sr-only">
         {trial.myVote && `사도 좋겠어 ${counts.buy}표, 조금 더 고민해 봐 ${counts.wait}표`}
       </p>

@@ -124,7 +124,7 @@ function MyTrial({ trial }: { trial: Trial }) {
             </div>
           )}
 
-          {!trial.isExample && !isPrivate && !trial.decision && (
+          {!trial.isExample && !isPrivate && !trial.decision && !trial.sharedId && (
             <div className="mt-4 flex flex-col gap-3 border-t border-border pt-4">
               <p className="text-[15px] leading-relaxed">
                 아직 0표예요. 의견을 기다리지 않고 바로 결정해도 돼요.
