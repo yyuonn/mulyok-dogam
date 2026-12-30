@@ -1,0 +1,277 @@
+'use client'
+
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { fetchShared, publish, sendDecision, unpublish } from '@/lib/court/client'
+import { checkShared, type SharedTrial } from '@/lib/court/rules'
+import { linkShared, markSharedDecision } from '@/lib/mul/actions'
+import { won } from '@/lib/mul/format'
+import { itemFor } from '@/lib/mul/items'
+import { useMul } from '@/lib/mul/store'
+import type { Trial } from '@/lib/mul/types'
+import { ItemArt } from './item-art'
+import { ExampleTag, PaperButton, Stamp } from './primitives'
+
+// Sends decisions made on published trials. A failed send is tried again on the next screen.
+export function SharedSync() {
+  const { shared, data, update, navKey } = useMul()
+  const sending = useRef(false)
+  useEffect(() => {
+    if (!shared || sending.current) return
+    const trial = data.trials.find((t) => t.sharedId && t.decision !== (t.sharedDecision ?? null))
+    if (!trial?.sharedId) return
+    const { id, sharedId, decision } = trial
+    sending.current = true
+    void sendDecision(sharedId, decision).then((result) => {
+      sending.current = false
+      if (result === 'done') update((d) => markSharedDecision(d, id, decision))
+      else if (result === 'missing') update((d) => linkShared(d, id, null))
+    })
+  }, [shared, data.trials, update, navKey])
+  return null
+}
+
+export function SharePanel({ trial }: { trial: Trial }) {
+  const { shared, update } = useMul()
+  const dialog = useRef<HTMLDialogElement>(null)
+  const heading = useId()
+  const busy = useRef(false)
+  const [sending, setSending] = useState(false)
+  const [error, setError] = useState('')
+
+  if (!shared || trial.isExample) return null
+  if (!trial.sharedId && (trial.visibility === 'private' || trial.decision)) return null
+
+  async function run(work: () => Promise<string>) {
+    if (busy.current) return
+    busy.current = true
+    setSending(true)
+    setError('')
+    const problem = await work()
+    busy.current = false
+    setSending(false)
+    setError(problem)
+    if (!problem) dialog.current?.close()
+  }
+
+  const share = () =>
+    run(async () => {
+      const checked = checkShared(trial)
+      if ('error' in checked) return checked.error + ' 재판을 수정한 뒤 다시 공개해 주세요.'
+      const result = await publish(checked.input)
+      if ('error' in result) return result.error
+      if (update((d) => linkShared(d, trial.id, result.id))) return ''
+      await unpublish(result.id)
+      return '내 기록에 저장하지 못해 공개를 취소했어요. 저장 공간과 다른 탭의 변경을 확인해 주세요.'
+    })
+
+  const withdraw = () =>
+    run(async () => {
+      const result = await unpublish(trial.sharedId!)
+      if (result === 'failed') return '공개를 취소하지 못했어요. 잠시 뒤에 다시 눌러 주세요.'
+      if (result === 'denied') return '이 브라우저에서 올린 고민인지 확인하지 못했어요.'
+      return update((d) => linkShared(d, trial.id, null)) ? '' : '공개는 취소했지만 내 기록을 바꾸지 못했어요. 새로고침해 주세요.'
+    })
+
+  const pending = trial.sharedId && trial.decision !== (trial.sharedDecision ?? null)
+  return (
+    <section className="flex flex-col items-start gap-2 rounded-2xl bg-muted px-4 py-3 break-keep">
+      <h2 className="font-black">{trial.sharedId ? '모두에게 공개 중' : '다른 사람에게도 물어볼까요?'}</h2>
+      <p className="text-[15px] leading-relaxed">
+        {!trial.sharedId
+          ? '재판소에 이 고민을 공개해요. 언제든 직접 취소할 수 있어요.'
+          : pending
+            ? '결정을 아직 공개하지 못했어요. 화면을 옮기면 다시 보내요.'
+            : '재판소의 다른 사람들도 이 고민을 볼 수 있어요. 내용을 고치려면 공개를 먼저 취소해 주세요.'}
+      </p>
+      <PaperButton
+        variant={trial.sharedId ? 'quiet' : 'outline'}
+        onClick={() => {
+          setError('')
+          dialog.current?.showModal()
+        }}
+      >
+        {trial.sharedId ? '공개 취소' : '모두에게 공개하기'}
+      </PaperButton>
+      <dialog
+        ref={dialog}
+        aria-labelledby={heading}
+        className="fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-[390px] rounded-2xl border border-border bg-card p-5 text-foreground backdrop:bg-black/45"
+      >
+        <h2 id={heading} className="text-xl font-black">
+          {trial.sharedId ? '공개를 취소할까요?' : '모두에게 공개할까요?'}
+        </h2>
+        <div className="my-4 flex flex-col gap-3 text-[15px] leading-relaxed">
+          {trial.sharedId ? (
+            <p>재판소에서 이 고민이 바로 삭제돼요. 내 재판과 일기는 그대로 남아요.</p>
+          ) : (
+            <>
+              <div className="rounded-xl bg-muted px-3 py-2">
+                <p className="font-bold wrap-anywhere">
+                  {trial.title} · {won(trial.price)}
+                </p>
+                <p className="text-sm text-muted-foreground">{trial.category}</p>
+                <p className="wrap-anywhere">“{trial.worry}”</p>
+              </div>
+              <p>누구나 위 내용과 나중에 내린 결정을 볼 수 있어요. 이름은 ‘익명’으로 나와요.</p>
+              <p>내 상황, 증거, 일기와 기준은 공개되지 않아요.</p>
+              <p className="text-sm text-muted-foreground">
+                이 브라우저의 데이터를 지우면 공개한 고민을 직접 삭제할 수 없어요.
+              </p>
+            </>
+          )}
+          {error && (
+            <p role="alert" className="font-bold text-accent">
+              {error}
+            </p>
+          )}
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <PaperButton variant="outline" onClick={() => dialog.current?.close()}>
+            돌아가기
+          </PaperButton>
+          <PaperButton disabled={sending} onClick={trial.sharedId ? withdraw : share}>
+            {sending ? '처리 중' : trial.sharedId ? '공개 취소하기' : '공개하기'}
+          </PaperButton>
+        </div>
+      </dialog>
+    </section>
+  )
+}
+
+export function SharedList() {
+  const { shared, data, push } = useMul()
+  const [entries, setEntries] = useState<SharedTrial[] | null>(null)
+  const [failed, setFailed] = useState(false)
+
+  const load = useCallback(async () => {
+    setFailed(false)
+    const list = await fetchShared()
+    if (list) setEntries(list)
+    else setFailed(true)
+  }, [])
+  useEffect(() => {
+    if (shared) void load()
+  }, [shared, load])
+
+  if (!shared) return null
+  const open = entries?.filter((x) => !x.decision) ?? []
+  const closed = entries?.filter((x) => x.decision) ?? []
+  const row = (x: SharedTrial) => (
+    <SharedRow
+      key={x.id}
+      entry={x}
+      localId={data.trials.find((t) => t.sharedId === x.id)?.id}
+      onOpen={(id) => push({ name: 'trial', id })}
+      onRemoved={() => setEntries((list) => list?.filter((y) => y.id !== x.id) ?? null)}
+    />
+  )
+  return (
+    <section aria-labelledby="shared-h" className="mt-6 flex flex-col gap-2 break-keep">
+      <h2 id="shared-h" className="text-xl font-black">
+        모두의 고민
+      </h2>
+      {failed ? (
+        <div className="flex flex-col items-start rounded-2xl bg-muted px-4 py-3">
+          <p role="alert" className="text-[15px]">
+            다른 사람의 고민을 불러오지 못했어요.
+          </p>
+          <PaperButton variant="quiet" onClick={() => void load()}>
+            다시 불러오기
+          </PaperButton>
+        </div>
+      ) : !entries ? (
+        <p className="text-[15px] text-muted-foreground">불러오는 중이에요.</p>
+      ) : (
+        !open.length && (
+          <p className="text-[15px] leading-relaxed text-muted-foreground">
+            지금은 공개된 고민이 없어요. 내 재판에서 첫 고민을 공개해 보세요.
+          </p>
+        )
+      )}
+      {open.length > 0 && <ul className="divide-y divide-border border-y border-border">{open.map(row)}</ul>}
+      {closed.length > 0 && (
+        <>
+          <h3 className="mt-4 text-sm font-bold text-muted-foreground">결정이 끝난 고민</h3>
+          <ul className="divide-y divide-border border-y border-border">{closed.map(row)}</ul>
+        </>
+      )}
+    </section>
+  )
+}
+
+function SharedRow({
+  entry,
+  localId,
+  onOpen,
+  onRemoved,
+}: {
+  entry: SharedTrial
+  localId?: string
+  onOpen: (id: string) => void
+  onRemoved: () => void
+}) {
+  const [asking, setAsking] = useState(false)
+  const [sending, setSending] = useState(false)
+  const [failed, setFailed] = useState(false)
+
+  async function remove() {
+    if (sending) return
+    setSending(true)
+    setFailed(false)
+    const result = await unpublish(entry.id)
+    setSending(false)
+    if (result === 'done') onRemoved()
+    else setFailed(true)
+  }
+
+  return (
+    <li className="flex items-start gap-3 py-3">
+      <ItemArt kind={itemFor(entry.title, entry.category)} className="w-14 shrink-0" />
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+          {entry.mine ? <ExampleTag>내 고민</ExampleTag> : <span>익명</span>}
+          <time dateTime={entry.createdAt} className="tabular-nums">
+            {new Date(entry.createdAt).toLocaleDateString('ko-KR', { dateStyle: 'short' })}
+          </time>
+          {entry.decision && (
+            <span className="ml-auto">
+              <Stamp>{entry.decision === 'bought' ? '구매' : '보류'}</Stamp>
+            </span>
+          )}
+        </div>
+        <p className="text-lg leading-tight font-black wrap-anywhere">{entry.title}</p>
+        <p className="text-sm text-muted-foreground">
+          {entry.category} · <span className="tabular-nums">{won(entry.price)}</span>
+        </p>
+        <p className="text-[15px] leading-relaxed wrap-anywhere">“{entry.worry}”</p>
+        {entry.mine &&
+          (localId ? (
+            <PaperButton variant="quiet" className="self-start" onClick={() => onOpen(localId)}>
+              내 재판 열기
+            </PaperButton>
+          ) : asking ? (
+            <div className="flex flex-col gap-1">
+              <p className="text-sm font-bold">삭제하면 되돌릴 수 없어요.</p>
+              <div className="flex gap-3">
+                <PaperButton variant="quiet" onClick={() => setAsking(false)}>
+                  취소
+                </PaperButton>
+                <PaperButton variant="quiet" className="text-accent" disabled={sending} onClick={() => void remove()}>
+                  삭제하기
+                </PaperButton>
+              </div>
+              {failed && (
+                <p role="alert" className="text-sm font-bold text-accent">
+                  삭제하지 못했어요. 잠시 뒤에 다시 눌러 주세요.
+                </p>
+              )}
+            </div>
+          ) : (
+            <PaperButton variant="quiet" className="self-start text-accent" onClick={() => setAsking(true)}>
+              공개한 고민 삭제
+            </PaperButton>
+          ))}
+      </div>
+    </li>
+  )
+}

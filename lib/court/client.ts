@@ -1,0 +1,70 @@
+import type { Decision } from '../mul/types'
+import { UUID, type SharedInput, type SharedTrial } from './rules'
+
+// Proves which published trials belong to this browser. It is separate from the records,
+// so published trials can still be deleted after the records are reset.
+const KEY = 'mulyok-dogam:court-key'
+
+function browserKey(create = false) {
+  try {
+    const saved = localStorage.getItem(KEY)
+    if (saved && UUID.test(saved)) return saved
+    if (!create) return null
+    const made = crypto.randomUUID()
+    localStorage.setItem(KEY, made)
+    return made
+  } catch {
+    return null
+  }
+}
+
+async function call(path: string, method: string, body?: unknown, create = false): Promise<Response | null> {
+  const key = browserKey(create)
+  // Without a stored key the trial could never be deleted again, so nothing is published.
+  if (create && !key) return null
+  try {
+    return await fetch('/api/court' + path, {
+      method,
+      cache: 'no-store',
+      headers: {
+        ...(key && { 'x-mulyok-key': key }),
+        ...(body !== undefined && { 'content-type': 'application/json' }),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    })
+  } catch {
+    return null
+  }
+}
+
+export async function fetchShared(): Promise<SharedTrial[] | null> {
+  const res = await call('', 'GET')
+  return res?.ok ? ((await res.json()).entries as SharedTrial[]) : null
+}
+
+export async function publish(input: SharedInput): Promise<{ id: string } | { error: string }> {
+  const res = await call('', 'POST', input, true)
+  if (res?.status === 201) return { id: (await res.json()).entry.id }
+  return {
+    error:
+      res?.status === 429
+        ? '지금은 더 공개할 수 없어요. 고민은 하루에 5개까지 공개할 수 있어요.'
+        : '공개하지 못했어요. 인터넷 연결과 브라우저 저장 설정을 확인하고 다시 눌러 주세요.',
+  }
+}
+
+export type Outcome = 'done' | 'denied' | 'failed'
+
+export async function unpublish(id: string): Promise<Outcome> {
+  const res = await call('/' + id, 'DELETE')
+  // Already gone is what the owner asked for.
+  if (res?.ok || res?.status === 404) return 'done'
+  return res?.status === 403 || res?.status === 400 ? 'denied' : 'failed'
+}
+
+export async function sendDecision(id: string, decision: Decision | null): Promise<Outcome | 'missing'> {
+  const res = await call('/' + id, 'PATCH', { decision })
+  if (res?.ok) return 'done'
+  if (res?.status === 404) return 'missing'
+  return res?.status === 403 || res?.status === 400 ? 'denied' : 'failed'
+}

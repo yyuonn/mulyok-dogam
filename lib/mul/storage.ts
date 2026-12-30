@@ -65,6 +65,8 @@ export function restore(raw: string | null): AppData {
         string(t.createdAt) &&
         (t.decidedAt === undefined ||
           (typeof t.decidedAt === 'string' && /^\d{4}-(0[1-9]|1[0-2])-([0-2]\d|3[01])$/.test(t.decidedAt))) &&
+        (t.sharedId === undefined || string(t.sharedId)) &&
+        (t.sharedDecision === undefined || t.sharedDecision === null || decision(t.sharedDecision)) &&
         string(t.art) &&
         Object.hasOwn(ASCII, t.art) &&
         string(t.caseNo) &&

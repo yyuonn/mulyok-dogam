@@ -36,6 +36,8 @@ interface StackEntry {
 
 interface MulContext {
   mode: Mode
+  // Whether the shared database is available on this deployment.
+  shared: boolean
   isCurrent: () => boolean
   data: AppData
   ready: boolean
@@ -62,7 +64,7 @@ interface MulContext {
 
 const Ctx = createContext<MulContext | null>(null)
 
-export function MulProvider({ children, mode }: { children: ReactNode; mode: Mode }) {
+export function MulProvider({ children, mode, shared }: { children: ReactNode; mode: Mode; shared: boolean }) {
   const [data, setData] = useState<AppData>(createInitialData)
   const [ready, setReady] = useState(false)
   const [stack, setStack] = useState<StackEntry[]>([{ view: { name: 'world' }, scrollY: 0 }])
@@ -165,6 +167,7 @@ export function MulProvider({ children, mode }: { children: ReactNode; mode: Mod
   const value = useMemo<MulContext>(
     () => ({
       mode,
+      shared,
       isCurrent,
       data,
       ready,
@@ -188,7 +191,7 @@ export function MulProvider({ children, mode }: { children: ReactNode; mode: Mod
       dexTab,
       setDexTab,
     }),
-    [mode, isCurrent, data, ready, update, readFailed, storageError, stack, navKey, push, replace, back, goTab, openFrom, enterWorld, resetAll, courtTab, diaryFilter, dexTab],
+    [mode, shared, isCurrent, data, ready, update, readFailed, storageError, stack, navKey, push, replace, back, goTab, openFrom, enterWorld, resetAll, courtTab, diaryFilter, dexTab],
   )
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>

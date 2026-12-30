@@ -1,0 +1,99 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { checkShared, type SharedTrial } from '../lib/court/rules'
+import { courtStore } from '../lib/court/database'
+import { decideShared, listShared, publishShared, removeShared, type CourtStore } from '../lib/court/server'
+import { decideTrial, editTrial, linkShared, markSharedDecision, postTrial } from '../lib/mul/actions'
+import { restore } from '../lib/mul/storage'
+import { fresh } from './fixtures'
+
+const A = '11111111-1111-4111-8111-111111111111'
+const B = '22222222-2222-4222-8222-222222222222'
+const ID = '33333333-3333-4333-8333-333333333333'
+const input = { title: '통학 가방', price: 68000, category: '패션' as const, worry: '지퍼가 잠길까?' }
+
+function request(method: string, body?: unknown, key: string | null = A, headers: Record<string, string> = {}) {
+  return new Request('http://localhost:3000/api/court', {
+    method,
+    headers: {
+      host: 'localhost:3000',
+      origin: 'http://localhost:3000',
+      'content-type': 'application/json',
+      ...(key && { 'x-mulyok-key': key }),
+      ...headers,
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
+}
+
+test('공개할 고민은 정해진 네 항목만 남기고 연락처와 잘못된 값을 막는다', () => {
+  const extra = { ...input, context: { money: '비밀' }, evidence: ['일기'], owner: 'me' }
+  assert.deepEqual(checkShared(extra), { input })
+  assert.deepEqual(checkShared({ ...input, worry: ' 3만원이면\n살까? ' }), { input: { ...input, worry: '3만원이면 살까?' } })
+  for (const bad of [
+    null, [], {}, { ...input, title: ' ' }, { ...input, title: '가'.repeat(41) }, { ...input, worry: '가'.repeat(201) },
+    { ...input, price: 0 }, { ...input, price: 1.5 }, { ...input, price: '1' }, { ...input, category: '차' },
+    { ...input, worry: 'https://a.b' }, { ...input, worry: '010-0000-0000' }, { ...input, title: '김민수가 준 가방' },
+  ])
+    assert('error' in checkShared(bad), JSON.stringify(bad))
+})
+
+test('재판소 서버는 원문 열쇠를 저장소에 넘기지 않고 잘못된 요청을 막는다', async () => {
+  const seen: unknown[] = []
+  const entry: SharedTrial = { ...input, id: ID, decision: null, createdAt: '2026-12-30T00:00:00.000Z', mine: true }
+  const store: CourtStore = {
+    list: async (owner) => (seen.push(owner), [entry]),
+    add: async (owner, value) => (seen.push(owner, value), entry),
+    decide: async (owner) => (seen.push(owner), 'denied'),
+    remove: async (owner) => (seen.push(owner), 'missing'),
+  }
+  const bad: [Promise<Response>, number][] = [
+    [publishShared(store, request('POST', input, A, { origin: 'https://example.org' })), 403],
+    [publishShared(store, request('POST', input, A, { 'content-type': 'text/plain' })), 415],
+    [publishShared(store, request('POST', input, null)), 400],
+    [publishShared(store, request('POST', input, 'short')), 400],
+    [publishShared(store, request('POST', { ...input, price: -1 })), 400],
+    [decideShared(store, request('PATCH', { decision: 'x' }), ID), 400],
+    [decideShared(store, request('PATCH', {}), ID), 400],
+    [decideShared(store, request('PATCH', { decision: null }), '1 or 1=1'), 400],
+    [removeShared(store, request('DELETE', undefined, A, { origin: 'https://example.org' }), ID), 403],
+    [removeShared(store, request('DELETE', undefined, null), ID), 400],
+  ]
+  for (const [res, status] of bad) assert.equal((await res).status, status)
+  assert.deepEqual(seen, [])
+  assert.equal((await publishShared(store, request('POST', { ...input, secret: 1 }))).status, 201)
+  assert.deepEqual(seen[1], input)
+  assert.equal((await decideShared(store, request('PATCH', { decision: 'bought' }, B), ID)).status, 403)
+  assert.equal((await removeShared(store, request('DELETE'), ID)).status, 404)
+  assert.equal((await listShared(store, request('GET', undefined, null))).status, 200)
+  assert.equal(seen.at(-1), null)
+  assert(!JSON.stringify(seen).includes(A) && !JSON.stringify(seen).includes(B))
+  for (const s of [seen[0], seen[2]]) assert.match(String(s), /^[0-9a-f]{64}$/)
+})
+
+test('재판소 DB가 없거나 실패하면 내용을 드러내지 않는다', async (t) => {
+  t.mock.method(console, 'warn', () => {})
+  const broken = courtStore(async () => { throw Error('secret-host') })
+  for (const store of [null, broken])
+    for (const res of [listShared(store, request('GET')), publishShared(store, request('POST', input)), removeShared(store, request('DELETE'), ID)]) {
+      assert.equal((await res).status, 503)
+      assert.deepEqual(await (await res).json(), { error: 'unavailable' })
+    }
+})
+
+test('공개 연결은 저장 후 복원되고 공개 중에는 수정할 수 없다', () => {
+  const hidden = { value: '', show: false }
+  const form = { ...input, visibility: 'public' as const, context: { money: hidden, income: hidden, spending: hidden, emotion: hidden } }
+  const own = (d: ReturnType<typeof fresh>) => d.trials.find((t) => t.id === 'mine')!
+  const posted = postTrial(fresh(), 'mine', form)
+  assert.equal(own(posted).sharedId, undefined)
+  const shared = restore(JSON.stringify(linkShared(posted, 'mine', ID)))
+  assert.equal(own(shared).sharedId, ID)
+  assert.equal(editTrial(shared, 'mine', { ...form, title: '다른 물건' }), shared)
+  const decided = decideTrial(shared, 'mine', 'skipped', 'd')
+  assert.equal(own(decided).sharedDecision, null)
+  assert.equal(own(restore(JSON.stringify(markSharedDecision(decided, 'mine', 'skipped')))).sharedDecision, 'skipped')
+  const withdrawn = linkShared(shared, 'mine', null)
+  assert.equal(own(editTrial(withdrawn, 'mine', { ...form, title: '다른 물건' })).title, '다른 물건')
+  assert.throws(() => restore(JSON.stringify({ ...shared, trials: shared.trials.map((t) => ({ ...t, sharedId: 1 })) })))
+})

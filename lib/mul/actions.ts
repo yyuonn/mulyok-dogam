@@ -160,12 +160,20 @@ export function postTrial(d: AppData, id: string, input: NewTrialInput): AppData
   return { ...d, trials: [trial, ...d.trials] }
 }
 
+// Links a trial to its public copy, or removes the link when sharedId is null.
+export const linkShared = (d: AppData, id: string, sharedId: string | null) =>
+  mapTrial(d, id, (t) => ({ ...t, sharedId: sharedId ?? undefined, sharedDecision: sharedId ? null : undefined }))
+
+export const markSharedDecision = (d: AppData, id: string, decision: Decision | null) =>
+  mapTrial(d, id, (t) => (t.sharedId ? { ...t, sharedDecision: decision } : t))
+
 function editableTrial(d: AppData, id: string) {
   return d.trials.some((t) => t.id === id && t.owner === 'me' && !t.isExample)
 }
 
 export function editTrial(d: AppData, id: string, input: NewTrialInput): AppData {
-  if (!editableTrial(d, id)) return d
+  // Others may already be answering the published text.
+  if (!editableTrial(d, id) || d.trials.some((t) => t.id === id && t.sharedId)) return d
   const { title, price, category, worry } = input
   return {
     ...mapTrial(d, id, (t) => ({

@@ -7,8 +7,14 @@ export interface GuestbookStore {
   add(message: string): Promise<Entry | null>
 }
 
-const reply = (status: number, body: unknown) =>
+export const reply = (status: number, body: unknown) =>
   Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } })
+
+export function sameOrigin(req: Request) {
+  const host = req.headers.get('host')
+  const origin = req.headers.get('origin')
+  return !!origin && ['http://' + host, 'https://' + host].includes(origin)
+}
 
 const WAIT = 20_000
 // Addresses stay in memory for a few seconds and are never stored. Each server instance keeps its own list,
@@ -26,9 +32,7 @@ export async function listEntries(store: GuestbookStore | null) {
 }
 
 export async function addEntry(store: GuestbookStore | null, req: Request, now = Date.now()) {
-  const host = req.headers.get('host')
-  const origin = req.headers.get('origin')
-  if (!origin || !['http://' + host, 'https://' + host].includes(origin)) return reply(403, { error: 'origin' })
+  if (!sameOrigin(req)) return reply(403, { error: 'origin' })
   if (req.headers.get('content-type')?.split(';')[0] !== 'application/json') return reply(415, { error: 'type' })
   const body = await readBody(req).catch(() => null)
   if (typeof body?.message !== 'string') return reply(400, { error: 'invalid' })

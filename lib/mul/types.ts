@@ -83,6 +83,9 @@ export interface Trial {
   context?: TrialContext
   // Local day of the first decision. Diary edits and deletion never change it.
   decidedAt?: string
+  // Set while the trial is published to everyone. sharedDecision is the result others can already see.
+  sharedId?: string
+  sharedDecision?: Decision | null
   createdAt: string
 }
 

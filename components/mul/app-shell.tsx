@@ -7,6 +7,7 @@ import { getWorld } from '@/lib/mul/sample-data'
 import { MulProvider, useMul, type TabName, type View } from '@/lib/mul/store'
 import { cn } from '@/lib/utils'
 import { ExampleTag } from './primitives'
+import { SharedSync } from './shared-court'
 import { MainHome } from './screens/main-home'
 import { HomeScreen } from './screens/home'
 import { CourtScreen } from './screens/court'
@@ -206,9 +207,10 @@ function Shell() {
   )
 }
 
-export function MulApp({ mode }: { mode: Mode }) {
+export function MulApp({ mode, shared }: { mode: Mode; shared: boolean }) {
   return (
-    <MulProvider mode={mode}>
+    <MulProvider mode={mode} shared={shared}>
+      <SharedSync />
       <Shell />
     </MulProvider>
   )

@@ -12,6 +12,7 @@ import { CaseSheet, CommentForm, CommentList, Tally, VotePanel } from '../case-s
 import { DeleteRecord } from '../delete-record'
 import { DecisionButtons, DecisionSheet } from '../decision-sheet'
 import { PaperButton, Stamp } from '../primitives'
+import { SharePanel } from '../shared-court'
 
 const VIS_LABEL = { public: '전체 공개', friends: '친구와 지인', private: '비공개' } as const
 
@@ -95,8 +96,8 @@ function MyTrial({ trial }: { trial: Trial }) {
       <section className="rounded-2xl border border-border bg-card px-4 pt-4 pb-5">
         <CaseSheet trial={trial}>
           <p className="mt-3 text-sm text-muted-foreground">
-            공개 범위 · {VIS_LABEL[trial.visibility]}
-            {!trial.isExample && ' · 이 브라우저에만 저장됨'}
+            공개 범위 · {trial.sharedId ? '모두에게 공개 중' : VIS_LABEL[trial.visibility]}
+            {!trial.isExample && !trial.sharedId && ' · 이 브라우저에만 저장됨'}
           </p>
 
           {trial.isExample && !trial.decision && (
@@ -170,11 +171,16 @@ function MyTrial({ trial }: { trial: Trial }) {
         </PaperButton>
       )}
 
+      <SharePanel trial={trial} />
       {!trial.decision && <WitnessPanel trial={trial} />}
       <EvidencePanel trial={trial} />
       {!trial.isExample && (
         <div className="grid grid-cols-2 gap-2 border-t border-border pt-4">
-          <PaperButton variant="outline" onClick={() => push({ name: 'trialEdit', id: trial.id })}>
+          <PaperButton
+            variant="outline"
+            disabled={!!trial.sharedId}
+            onClick={() => push({ name: 'trialEdit', id: trial.id })}
+          >
             재판 수정
           </PaperButton>
           <DeleteRecord kind="재판" id={trial.id} />

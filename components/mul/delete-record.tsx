@@ -1,7 +1,8 @@
 'use client'
 
 import { useId, useRef, useState } from 'react'
-import { deleteCriterion, deleteDiary, deleteTrial } from '@/lib/mul/actions'
+import { unpublish } from '@/lib/court/client'
+import { deleteCriterion, deleteDiary, deleteTrial, linkShared } from '@/lib/mul/actions'
 import { useMul } from '@/lib/mul/store'
 import { PaperButton } from './primitives'
 
@@ -10,13 +11,32 @@ export function DeleteRecord({ kind, id }: { kind: '재판' | '일기' | '초안
   const dialog = useRef<HTMLDialogElement>(null)
   const heading = useId()
   const [failed, setFailed] = useState(false)
+  const [problem, setProblem] = useState('')
+  const [sending, setSending] = useState(false)
   const criterion = kind === '기준' ? data.criteria.find((c) => c.id === id) : undefined
   const isTrial = kind === '재판'
   const trial = isTrial ? data.trials.find((t) => t.id === id) : undefined
   const diary = data.diaries.find((d) => (isTrial ? d.trialId === id : d.id === id))
   const criteriaCount = data.criteria.filter((c) => c.sourceDiaryId === id).length
 
-  function confirm() {
+  async function confirm() {
+    if (sending) return
+    setProblem('')
+    if (trial?.sharedId) {
+      // The public copy goes first, so a trial is never left public without its owner knowing.
+      setSending(true)
+      const result = await unpublish(trial.sharedId)
+      setSending(false)
+      if (result === 'failed') {
+        setProblem('공개한 고민을 지우지 못해 재판을 남겨 뒀어요. 잠시 뒤에 다시 눌러 주세요.')
+        return
+      }
+      if (result === 'denied') {
+        update((d) => linkShared(d, id, null))
+        setProblem('이 브라우저에서 올린 고민인지 확인하지 못했어요. 한 번 더 누르면 내 기록에서만 지워요.')
+        return
+      }
+    }
     if (
       !update(
         (d) => (kind === '기준' ? deleteCriterion(d, id) : isTrial ? deleteTrial(d, id) : deleteDiary(d, id)),
@@ -37,6 +57,7 @@ export function DeleteRecord({ kind, id }: { kind: '재판' | '일기' | '초안
         className="text-accent"
         onClick={() => {
           setFailed(false)
+          setProblem('')
           dialog.current?.showModal()
         }}
       >
@@ -78,9 +99,10 @@ export function DeleteRecord({ kind, id }: { kind: '재판' | '일기' | '초안
             </>
           )}
           <p className="font-bold">삭제 후에는 복구할 수 없어요.</p>
-          {failed && (
+          {trial?.sharedId && <p>모두에게 공개한 고민도 재판소에서 함께 삭제돼요.</p>}
+          {(failed || problem) && (
             <p role="alert" className="font-bold text-accent">
-              {storageError}
+              {problem || storageError}
             </p>
           )}
         </div>
@@ -90,7 +112,8 @@ export function DeleteRecord({ kind, id }: { kind: '재판' | '일기' | '초안
           </PaperButton>
           <PaperButton
             className="border-accent bg-accent text-accent-foreground hover:bg-accent/90"
-            onClick={confirm}
+            disabled={sending}
+            onClick={() => void confirm()}
           >
             삭제하기
           </PaperButton>

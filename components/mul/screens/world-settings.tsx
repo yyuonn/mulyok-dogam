@@ -3,12 +3,13 @@
 import { Clerk } from '../characters'
 
 import { useState } from 'react'
+import { unpublish } from '@/lib/court/client'
 import { WORLDS, getWorld } from '@/lib/mul/sample-data'
 import { AiSettings } from '../ai-request'
 import { useMul } from '@/lib/mul/store'
 import type { WorldId } from '@/lib/mul/types'
 import { cn } from '@/lib/utils'
-import { PaperButton } from '../primitives'
+import { PaperButton, Switch } from '../primitives'
 
 function WorldList({ value, onChange, name }: { value: WorldId; onChange: (w: WorldId) => void; name: string }) {
   return (
@@ -98,6 +99,25 @@ export function SettingsScreen() {
   const { data, enterWorld, resetAll } = useMul()
   const [choice, setChoice] = useState(data.world)
   const [confirming, setConfirming] = useState(false)
+  const published = data.trials.flatMap((t) => (t.sharedId ? [t.sharedId] : []))
+  const [removeShared, setRemoveShared] = useState(true)
+  const [sending, setSending] = useState(false)
+  const [problem, setProblem] = useState(false)
+
+  async function reset() {
+    if (sending) return
+    setProblem(false)
+    if (published.length && removeShared) {
+      setSending(true)
+      const results = await Promise.all(published.map(unpublish))
+      setSending(false)
+      if (results.some((r) => r !== 'done')) {
+        setProblem(true)
+        return
+      }
+    }
+    resetAll()
+  }
 
   return (
     <div className="flex flex-col gap-8">
@@ -129,12 +149,31 @@ export function SettingsScreen() {
             <p id="reset-q" className="font-bold">
               재판, 일기, 내 기준, 세계 설정과 앱 권한이 모두 지워져요. 되돌릴 수 없어요. 정말 지울까요?
             </p>
+            {published.length > 0 && (
+              <>
+                <Switch
+                  id="reset-shared"
+                  label={`모두에게 공개한 고민 ${published.length}건도 삭제`}
+                  checked={removeShared}
+                  onChange={setRemoveShared}
+                />
+                {!removeShared && (
+                  <p className="text-sm">공개한 고민은 재판소에 남아요. 나중에 이 브라우저의 재판소 목록에서 지울 수 있어요.</p>
+                )}
+              </>
+            )}
+            {problem && (
+              <p role="alert" className="text-sm font-bold text-accent">
+                공개한 고민을 지우지 못해 초기화를 멈췄어요. 잠시 뒤에 다시 누르거나, 위 스위치를 끄고 진행해 주세요.
+              </p>
+            )}
             <div className="grid grid-cols-2 gap-2">
               <PaperButton variant="outline" onClick={() => setConfirming(false)}>
                 취소
               </PaperButton>
               <PaperButton
-                onClick={resetAll}
+                disabled={sending}
+                onClick={() => void reset()}
                 className="border-accent bg-accent text-accent-foreground hover:bg-accent/90"
               >
                 모두 지우기

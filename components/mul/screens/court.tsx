@@ -8,6 +8,7 @@ import type { Trial } from '@/lib/mul/types'
 import { cn } from '@/lib/utils'
 import { CaseSheet, VotePanel } from '../case-sheet'
 import { PaperButton, Stamp } from '../primitives'
+import { SharedList } from '../shared-court'
 
 const TABS: { id: CourtTab; label: string }[] = [
   { id: 'live', label: '진행 중' },
@@ -86,6 +87,8 @@ export function CourtScreen() {
               </div>
             </CaseSheet>
           ))}
+
+        {courtTab === 'live' && <SharedList />}
 
         {courtTab === 'mine' && (
           <Ledger
