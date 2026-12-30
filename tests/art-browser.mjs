@@ -10,7 +10,9 @@ try {
   const click = (name) => page.getByText(name, { exact: true }).first().click()
   const gone = (name) => page.getByText(name).waitFor({ state: 'detached' })
   await page.goto(url)
+  await page.getByText('내 세계 고르기', { exact: true }).click()
   await page.getByText(/로 입장$/).click()
+  await page.locator('nav').getByText('재판소').click()
 
   // A flagged field clears as soon as it is right, and returns if it is emptied again.
   await click('+ 내 고민 올리기')

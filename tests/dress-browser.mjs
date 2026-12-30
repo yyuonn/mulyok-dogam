@@ -20,7 +20,9 @@ try {
   const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('mulyok-dogam:v1')).outfit)
   const worn = slot => page.locator(`[data-clerk] [data-slot=${slot}]`).first().innerHTML()
   await page.goto(url)
+  await page.getByText('내 세계 고르기', { exact: true }).click()
   await page.getByText(/로 입장$/).click()
+  await page.locator('nav').getByText('재판소').click()
   await click('홈')
   await click('서기 꾸미기')
   // Only the four choices are offered until one is opened.

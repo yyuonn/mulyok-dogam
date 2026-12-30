@@ -93,7 +93,7 @@ const openDiary = (title) => all(tab('다이어리'), tap(title))
 const dress = all(tab('홈'), tap('서기 꾸미기'))
 
 const screens = {
-  world: ['first', () => {}],
+  world: ['first', all(tab('홈'), tap('내 세계 고르기'))],
   home: ['empty', tab('홈')],
   worldhome: ['dressed', async (u) => {
     await tab('홈')(u)
@@ -168,7 +168,9 @@ async function captureWorld(world) {
   await page.route('**/api/ai/**', (r) => (u.fail ? r.fulfill({ status: 429, json: { error: 'unavailable' } }) : r.continue()))
   await page.clock.setFixedTime(new Date('2026-12-20T03:00:00Z'))
   await page.goto(url)
+  await page.getByText('내 세계 고르기', { exact: true }).click()
   await page.getByText(/로 입장$/).click()
+  await page.locator('nav').getByText('재판소').click()
   const initial = await page.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY)
   const shots = {}
   for (const key of keys) {

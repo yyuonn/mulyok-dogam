@@ -143,7 +143,7 @@ try {
   await a.p.locator('#reset-shared').click()
   await a.audit('reset')
   await a.button('모두 지우기').click()
-  await a.p.getByText(/로 입장$/).click()
+  await a.text('지갑 서기의 접수처').waitFor()
   await a.live()
   await a.click('공개한 고민 삭제')
   await a.button('삭제하기').click()
@@ -161,7 +161,7 @@ try {
   assert((await a.data()).trials.some((t) => t.title === '조명'))
   a.state.down = false
   await a.button('모두 지우기').click()
-  await a.p.getByText(/로 입장$/).waitFor()
+  await a.text('지갑 서기의 접수처').waitFor()
   assert.deepEqual(await rows(), [])
 
   // A repeated request returns the same trial. Five a day per browser, twenty a minute in all.

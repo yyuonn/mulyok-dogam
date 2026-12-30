@@ -81,7 +81,9 @@ async function preview(shared) {
 }
 try {
   await p.goto('http://localhost:3000')
+  await click('내 세계 고르기')
   await click('욕망 박물관으로 입장')
+  await p.locator('nav').getByText('재판소').click()
   await settings()
   await p.click('#use-ai')
   await p.getByText(/모의 검수/).waitFor()

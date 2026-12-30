@@ -67,7 +67,7 @@ const Ctx = createContext<MulContext | null>(null)
 export function MulProvider({ children, mode, shared }: { children: ReactNode; mode: Mode; shared: boolean }) {
   const [data, setData] = useState<AppData>(createInitialData)
   const [ready, setReady] = useState(false)
-  const [stack, setStack] = useState<StackEntry[]>([{ view: { name: 'world' }, scrollY: 0 }])
+  const [stack, setStack] = useState<StackEntry[]>([{ view: { name: 'home' }, scrollY: 0 }])
   const [navKey, setNavKey] = useState(0)
   const [courtTab, setCourtTab] = useState<CourtTab>('live')
   const [diaryFilter, setDiaryFilter] = useState<DiaryFilter>('all')
@@ -83,11 +83,12 @@ export function MulProvider({ children, mode, shared }: { children: ReactNode; m
       setReadFailed(false)
       storage.current = session
       setData(session.data)
-      setStack([{ view: { name: session.data.visited ? 'court' : 'world' }, scrollY: 0 }])
       setStorageError('')
     } catch {
       setReadFailed(true)
       storage.current = null
+      // This screen offers the retry button.
+      setStack([{ view: { name: 'world' }, scrollY: 0 }])
       setStorageError('기존 기록을 읽지 못해 저장을 중단했어요. 브라우저 저장 설정을 확인하고 새로고침해 주세요.')
     }
     setReady(true)
@@ -143,10 +144,9 @@ export function MulProvider({ children, mode, shared }: { children: ReactNode; m
 
   const enterWorld = useCallback((world: WorldId) => {
     if (!update(d => ({ ...d, world, visited: true }))) return
-    if (!data.visited) goTab('court')
-    else if (stack[stack.length - 1].view.name === 'world') replace({ name: 'worldHome' })
+    if (stack[stack.length - 1].view.name === 'world') replace({ name: 'worldHome' })
     else back()
-  }, [update, data.visited, stack, replace, back, goTab])
+  }, [update, stack, replace, back])
 
   const resetAll = useCallback(() => {
     if (!storage.current) return
@@ -160,7 +160,7 @@ export function MulProvider({ children, mode, shared }: { children: ReactNode; m
     setCourtTab('live')
     setDiaryFilter('all')
     setDexTab('space')
-    setStack([{ view: { name: 'world' }, scrollY: 0 }])
+    setStack([{ view: { name: 'home' }, scrollY: 0 }])
     bump()
   }, [])
 

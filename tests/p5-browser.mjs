@@ -41,7 +41,9 @@ async function fits() {
 }
 try {
   await p.goto('http://localhost:3000')
+  await click('내 세계 고르기')
   await click('욕망 박물관으로 입장')
+  await p.locator('nav').getByText('재판소').click()
   await click('의견 2개 보기')
   assert.doesNotMatch(await main.innerText(), /서기가 의견/)
   await back()
@@ -217,6 +219,7 @@ try {
     localStorage.setItem('mulyok-dogam:v1', JSON.stringify(saved))
   }, fixture)
   await p.reload()
+  await p.locator('nav').getByText('재판소').click()
   await click('내 재판')
   await click('통학 가방')
   await click('증인 요청')

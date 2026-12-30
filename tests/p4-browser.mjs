@@ -64,7 +64,9 @@ async function purchase(title, price, category, rating, feeling, review, date) {
 }
 try {
   await p.goto('http://localhost:3000')
+  await click('내 세계 고르기')
   await click('욕망 박물관으로 입장')
+  await p.locator('nav').getByText('재판소').click()
   await click('도감')
   await see('전시 중 0점')
   await checkTour()
@@ -167,6 +169,7 @@ try {
   await click('수정 저장하기')
   await see('새 기준은 가방 폭')
   await p.reload()
+  await p.locator('nav').getByText('재판소').click()
   await click('+ 내 고민 올리기')
   await click('패션')
   await see('새 기준은 가방 폭')

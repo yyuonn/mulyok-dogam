@@ -12,7 +12,7 @@ try {
   })
   const base = 'http://127.0.0.1:3105'
   await page.goto(base)
-  await page.getByText('욕망 박물관으로 입장', { exact: true }).click()
+  await page.getByText('지갑 서기의 접수처', { exact: true }).waitFor()
   await page.getByRole('button', { name: '설정', exact: true }).click()
   await page.locator('#set-reset').waitFor()
   assert.equal(await page.locator('#use-ai').count(), 0)

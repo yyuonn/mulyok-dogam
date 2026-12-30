@@ -88,6 +88,9 @@ export function MainHome() {
           </span>
           <ChevronRight aria-hidden="true" size={19} />
         </button>
+        <p className="text-sm leading-relaxed text-muted-foreground">
+          내 기록은 이 브라우저에만 저장돼요. 브라우저 데이터를 지우면 기록도 사라져요. 직접 공개한 고민과 투표, 의견, 방명록 글은 서버에 저장돼요.
+        </p>
       </section>
     </div>
   )

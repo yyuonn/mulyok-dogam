@@ -35,8 +35,11 @@ const recover = () => p.evaluate(() => (Storage.prototype.setItem = window.write
 try {
   await start()
   await see('이 브라우저에만')
-  assert.equal(await p.locator('input[type=radio]').count(), 5)
+  await see('지갑 서기의 접수처')
+  assert.equal(await p.locator('nav button').count(), 4)
   assert.equal(await raw(), null)
+  await click('내 세계 고르기')
+  assert.equal(await p.locator('input[type=radio]').count(), 5)
   await click('물욕 연구소')
   await fail()
   await click('물욕 연구소로 입장')
@@ -44,7 +47,7 @@ try {
   assert.equal(await raw(), null)
   await recover()
   await click('물욕 연구소로 입장')
-  await see('129,000원')
+  assert.equal(await p.locator('h1').innerText(), '물욕 연구소')
   assert.deepEqual(await p.locator('nav button').allTextContents(), ['홈', '재판소', '다이어리', '도감'])
   const home = async () => {
     await p.getByRole('button', { name: '홈', exact: true }).click()
@@ -80,7 +83,9 @@ try {
   }
   await p.setViewportSize({ width: 390, height: 844 })
   await p.reload()
-  await see('129,000원')
+  // Returning visitors also start at home, with their world kept.
+  await see('지갑 서기의 접수처')
+  assert.equal(JSON.parse(await raw()).world, 'inner')
   await click('다이어리')
   await click('+ 새 일기')
   await p.fill('#diary-title', '기록 보존 검사')
@@ -123,7 +128,7 @@ try {
   assert.equal(JSON.parse(await raw()).diaries.length, 1)
   await p.getByRole('button', { name: '체험 기록 초기화' }).click()
   await click('모두 지우기')
-  await see('기록할 세계')
+  await see('지갑 서기의 접수처')
   assert.equal(await raw(), null)
   assert.equal(await p.evaluate(() => localStorage.unrelated), 'keep')
   const fixture = JSON.parse(fs.readFileSync('tests/returning-v1.json', 'utf8'))
@@ -156,8 +161,11 @@ try {
   await p.reload()
   await see('기존 기록을 읽지 못해')
   assert.equal(await p.evaluate(() => localStorage['mulyok-dogam:v1']), original)
+  // Unreadable records offer a retry and nothing that could overwrite them.
+  await see('다시 읽기')
+  assert.equal(await p.locator('nav').count(), 0)
   await start()
-  await see('기록할 세계')
+  await see('지갑 서기의 접수처')
   assert.deepEqual(errors, [])
 } catch (e) {
   console.log((await body()).slice(0, 250))

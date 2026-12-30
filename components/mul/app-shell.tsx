@@ -99,11 +99,11 @@ function renderView(view: View) {
 }
 
 function Shell() {
-  const { ready, storageError, view, stack, navKey, data, back, push, goTab } = useMul()
+  const { ready, readFailed, storageError, view, stack, navKey, data, back, push, goTab } = useMul()
   const world = getWorld(data.world)
   const root = stack[0].view.name
   const isWorld = view.name === 'world'
-  const themed = data.visited && !isWorld && view.name !== 'home'
+  const themed = !isWorld && view.name !== 'home'
 
   useLayoutEffect(() => {
     if (view.name === 'diaryDetail' && view.focusRetro && !stack.at(-1)?.scrollY) {
@@ -173,7 +173,7 @@ function Shell() {
           {renderView(view)}
         </main>
 
-        {data.visited && <nav
+        {!readFailed && <nav
           aria-label="주요 메뉴"
           className="fixed inset-x-0 bottom-0 z-30 mx-auto w-full max-w-[430px] border-t border-border bg-background pb-[env(safe-area-inset-bottom)]"
         >

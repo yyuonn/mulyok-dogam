@@ -84,9 +84,11 @@ async function opening() {
   await page.getByText(/기록은 이 브라우저에만/).waitFor()
   assert.equal(await data(), null)
   await audit('start')
-  await click('욕망 박물관으로 입장')
-  await text('129,000원').waitFor()
-  assert.equal((await data()).diaries.length, 0)
+  // A new visitor starts at home and never has to choose a world.
+  await text('지갑 서기의 접수처').waitFor()
+  await page.locator('nav').getByText('재판소').click()
+  await button('사도 좋겠어').waitFor()
+  assert.equal(await data(), null)
   await button('설정').click()
   await audit('settings')
   if (ai) {
@@ -231,6 +233,9 @@ async function demo() {
 
 async function monthly() {
   const { page, click, text, button, data, audit, ask } = await opening()
+  await click('홈')
+  await click('내 세계 고르기')
+  await click('욕망 박물관으로 입장')
   await page.evaluate(() => {
     const key = 'mulyok-dogam:v1'
     const d = JSON.parse(localStorage.getItem(key))

@@ -25,7 +25,9 @@ const firstError = async (id) => {
 }
 try {
   await p.goto('http://localhost:3000')
+  await click('내 세계 고르기')
   await click('욕망 박물관으로 입장')
+  await p.locator('nav').getByText('재판소').click()
   await click('의견 2개 보기')
   assert.equal(await p.getByText(/^예시 · 배심원/).count(), 2)
   await p.fill('#comment-headphone', '   ')
@@ -63,6 +65,7 @@ try {
     assert.equal((await main.innerText()).includes(tie), quip)
   }
   await p.reload()
+  await p.locator('nav').getByText('재판소').click()
   await click('참여한 재판')
   await click('무선 헤드폰')
   assert.equal(await button('조금 더 고민해 봐').getAttribute('aria-pressed'), 'true')
@@ -88,6 +91,7 @@ try {
     localStorage.setItem(key, JSON.stringify(saved))
   })
   await p.reload()
+  await p.locator('nav').getByText('재판소').click()
   await click('+ 내 고민 올리기')
   await fill('title', '   ')
   await fill('worry', '   ')
@@ -156,6 +160,7 @@ try {
   })
   await click('나중에 쓰기')
   await p.reload()
+  await p.locator('nav').getByText('재판소').click()
   await click('초안 이어 쓰기')
   assert.equal(await p.inputValue('#diary-worry'), '매일 들고 다닐까?')
   const { diaries } = await data()

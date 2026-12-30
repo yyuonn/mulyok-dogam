@@ -35,7 +35,9 @@ async function check(width, world) {
     assert.deepEqual(issues, [])
   }
   await page.goto(url)
+  await page.getByText('내 세계 고르기', { exact: true }).click()
   await page.getByText(/로 입장$/).click()
+  await page.locator('nav').getByText('재판소').click()
   await page.evaluate((w) => {
     const d = JSON.parse(localStorage.getItem('mulyok-dogam:v1'))
     localStorage.setItem('mulyok-dogam:v1', JSON.stringify({ ...d, world: w }))

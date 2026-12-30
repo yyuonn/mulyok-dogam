@@ -80,6 +80,7 @@ export async function person(width, world) {
     share: async () => { await me.click('모두에게 공개하기'); await me.button('공개하기').click() },
   }
   await p.goto(url)
+  await p.getByText('내 세계 고르기', { exact: true }).click()
   await p.getByText(/로 입장$/).click()
   if (world) {
     await p.evaluate((w) => { const k = 'mulyok-dogam:v1', d = JSON.parse(localStorage.getItem(k)); localStorage.setItem(k, JSON.stringify({ ...d, world: w })) }, world)
