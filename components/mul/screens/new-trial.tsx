@@ -120,9 +120,11 @@ export function NewTrialScreen({ editId }: { editId?: string }) {
   return (
     <div className="flex flex-col gap-7">
       <div className="flex flex-col gap-1">
-        <p className="font-mono text-xs tracking-wider text-accent">
-          {source ? `사건 제${source.caseNo}호` : '사건 접수 신청서'}
-        </p>
+        {source ? (
+          <p className="font-mono text-xs tracking-wider text-accent">사건 제{source.caseNo}호</p>
+        ) : (
+          <p className="text-xs font-bold text-muted-foreground">사건 접수 신청서</p>
+        )}
         <h2 className="text-2xl font-black">{source ? '고민을 고쳐 써요' : '무엇을 살까 말까 하나요?'}</h2>
         {linked && (
           <p className="text-sm text-muted-foreground">
@@ -213,7 +215,7 @@ export function NewTrialScreen({ editId }: { editId?: string }) {
 
       <section aria-labelledby="nt-ctx-h" className="flex flex-col gap-4">
         <div className="flex flex-col gap-1">
-          <h3 id="nt-ctx-h" className="text-lg font-black">
+          <h3 id="nt-ctx-h" className="text-xl font-black">
             더 알려 주고 싶은 것{' '}
             <span className="text-sm font-normal text-muted-foreground">(모두 선택)</span>
           </h3>
@@ -261,7 +263,7 @@ export function NewTrialScreen({ editId }: { editId?: string }) {
       {!isPrivate && (
         <section aria-labelledby="nt-prev-h" className="flex flex-col gap-2">
           <div className="flex items-center justify-between">
-            <h3 id="nt-prev-h" className="text-lg font-black">
+            <h3 id="nt-prev-h" className="text-xl font-black">
               공개 카드 미리보기
             </h3>
             <PaperButton variant="quiet" onClick={() => focusField('nt-title')}>
@@ -302,7 +304,7 @@ function PrivateMemo({ memo }: { memo: NonNullable<Memo> }) {
     return (
       <aside
         aria-label="나만 보는 메모"
-        className="animate-shelf relative -rotate-1 rounded-xl border border-border bg-muted px-4 pt-6 pb-4"
+        className="animate-shelf relative -rotate-1 rounded-2xl border border-border bg-muted px-4 pt-6 pb-4"
       >
         <span
           aria-hidden="true"
@@ -331,7 +333,7 @@ function PrivateMemo({ memo }: { memo: NonNullable<Memo> }) {
   return (
     <aside
       aria-label="나만 보는 메모"
-      className="animate-shelf -rotate-1 rounded-xl border border-border bg-muted px-4 py-4"
+      className="animate-shelf -rotate-1 rounded-2xl border border-border bg-muted px-4 py-4"
     >
       <p className="text-xs font-bold text-muted-foreground">나만 보는 메모 · {memo.label}</p>
       <p className="mt-1 font-hand text-2xl leading-snug">{memo.text}</p>

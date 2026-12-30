@@ -28,7 +28,7 @@ export function ClerkPanel({ trial }: { trial: Trial }) {
   return (
     <div className="space-y-3">
       {changed && (
-        <p role="status" className="text-sm font-bold text-accent">
+        <p role="status" className="text-sm font-bold text-primary">
           새 댓글이 있어요. 요청하면 의견서를 다시 정리해요.
         </p>
       )}

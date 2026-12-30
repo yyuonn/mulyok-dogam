@@ -11,8 +11,8 @@ import { ChoiceGroup, PaperButton, Stamp } from '../primitives'
 
 export function DiaryPaper({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
-    <div className={cn('relative rounded-xl border border-border bg-card', className)}>
-      <span aria-hidden="true" className="binder-holes absolute inset-y-0 left-0 w-5 border-r border-border/70" />
+    <div className={cn('relative rounded-2xl border border-border bg-card', className)}>
+      <span aria-hidden="true" className="binder-holes absolute inset-y-0 left-0 rounded-l-2xl w-5 border-r border-border/70" />
       <div className="pl-7 pr-3 py-5">{children}</div>
     </div>
   )
@@ -47,7 +47,7 @@ export function DiaryScreen() {
 
           {drafts.length > 0 && (
             <section aria-labelledby="drafts-h" className="flex flex-col gap-2">
-              <h2 id="drafts-h" className="text-sm font-bold text-accent">
+              <h2 id="drafts-h" className="text-sm font-bold text-primary">
                 미완성 초안 {drafts.length}
               </h2>
               <ul className="flex flex-col gap-2">
@@ -56,7 +56,7 @@ export function DiaryScreen() {
                     <button
                       type="button"
                       onClick={() => push({ name: 'diaryEdit', id: d.id })}
-                      className="flex min-h-14 w-full items-center justify-between gap-3 rounded-xl border border-dashed border-accent/70 px-3 py-2 text-left hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+                      className="flex min-h-14 w-full items-center justify-between gap-3 rounded-xl border border-dashed border-primary px-3 py-2 text-left hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
                     >
                       <span className="flex flex-col">
                         <span className="font-bold">{d.title}</span>
@@ -73,7 +73,7 @@ export function DiaryScreen() {
           )}
 
           <section aria-labelledby="recent-h" className="flex flex-col">
-            <h2 id="recent-h" className="text-[22px] font-black">
+            <h2 id="recent-h" className="text-xl font-black">
               최근 일기
             </h2>
             {saved.length === 0 ? (
@@ -81,7 +81,7 @@ export function DiaryScreen() {
                 아직 이 페이지는 비어 있어요. 산 것도, 안 산 것도 한 줄이면 충분해요.
               </p>
             ) : (
-              <ul className="ruled mt-1 flex flex-col">
+              <ul className="mt-1 flex flex-col divide-y divide-border">
                 {saved.map((d) => (
                   <li key={d.id}>
                     <button
@@ -90,7 +90,7 @@ export function DiaryScreen() {
                       className="flex min-h-16 w-full items-center gap-3 py-2 text-left hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-ring"
                     >
                       <span className="flex min-w-0 flex-1 flex-col">
-                        <span className="font-mono text-xs text-muted-foreground">{formatDate(d.date)}</span>
+                        <span className="text-xs text-muted-foreground tabular-nums">{formatDate(d.date)}</span>
                         <span className="text-[17px] font-bold">{d.title}</span>
                         <span className="text-sm text-muted-foreground">
                           <span className="tabular-nums">{won(d.price)}</span> · {diarySummary(d)}

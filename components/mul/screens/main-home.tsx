@@ -7,7 +7,7 @@ import { useMul } from '@/lib/mul/store'
 import { won } from '@/lib/mul/format'
 import { itemFor } from '@/lib/mul/items'
 import { ItemArt } from '../item-art'
-import { PaperButton } from '../primitives'
+import { ExampleTag, PaperButton } from '../primitives'
 
 export function MainHome() {
   const { data, push, openFrom, goTab, setCourtTab } = useMul()
@@ -19,7 +19,7 @@ export function MainHome() {
       <section className="pt-2">
         <div className="flex items-center justify-between">
           <span className="text-xs font-bold tracking-[0.18em] text-muted-foreground">지갑 서기의 접수처</span>
-          <span className="-rotate-6 border-2 border-double border-accent px-2 py-0.5 text-xs font-black text-accent">접수 중</span>
+          <ExampleTag>접수 중</ExampleTag>
         </div>
         <h2 className="mt-2 text-[clamp(29px,8.6vw,36px)] leading-tight font-black tracking-[-0.055em]">
           이거, <span className="text-primary">살까 말까?</span>
@@ -51,7 +51,7 @@ export function MainHome() {
             onClick={() => { setCourtTab('live'); goTab('court') }}>
             <span className="flex w-full items-center justify-between">
               <span className="text-sm font-black">오늘의 배심원 모집</span>
-              <span className="text-xs font-bold text-accent">{trial.isExample ? '예시 재판' : '진행 중'}</span>
+              <ExampleTag>{trial.isExample ? '예시 재판' : '진행 중'}</ExampleTag>
             </span>
             <span className="flex w-full items-center justify-between gap-2">
               <ItemArt kind={itemFor(trial.title, trial.category)} className="w-16" />
@@ -70,7 +70,7 @@ export function MainHome() {
       <section>
         <button type="button" className="flex min-h-20 w-full items-center gap-3 rounded-2xl bg-muted px-3 py-3 text-left"
           onClick={() => push({ name: 'world' })}>
-          <Compass aria-hidden="true" className="shrink-0 text-accent" size={26} />
+          <Compass aria-hidden="true" className="shrink-0 text-primary" size={26} />
           <span className="flex flex-1 flex-col gap-0.5">
             <span className="text-[17px] font-black">내 세계 고르기</span>
             <span className="text-[13px] text-muted-foreground">

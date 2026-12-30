@@ -97,7 +97,7 @@ function CriteriaList() {
         {newestCriteria(data.criteria).map((c) => {
           const source = data.diaries.find((d) => !d.draft && d.id === c.sourceDiaryId)
           return (
-            <li key={c.id} className="mb-4 rounded-xl bg-muted px-3 py-2">
+            <li key={c.id} className="mb-4 rounded-2xl bg-muted px-3 py-2">
               <p className="text-xs font-bold text-muted-foreground">
                 {c.category} · {new Date(c.updatedAt ?? c.createdAt).toLocaleDateString('ko-KR')}{' '}
                 {c.updatedAt ? '수정' : '작성'}

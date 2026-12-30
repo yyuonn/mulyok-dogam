@@ -42,7 +42,7 @@ function SubmitEvidence({ trial, item }: { trial: Trial; item: Evidence }) {
   const submitted = publicEvidence(data, trial)
   if (trial.visibility === 'private') return null
   if (submitted.some((e) => e.diaryId === item.diaryId))
-    return <p className="font-bold text-accent">친구 화면에 제출했어요.</p>
+    return <p className="font-bold text-primary">친구 화면에 제출했어요.</p>
   if (submitted.length >= 3)
     return <p>증거는 3건까지 제출할 수 있어요. 아래에서 기존 증거를 먼저 철회해 주세요.</p>
   return (
@@ -115,7 +115,7 @@ export function WitnessPanel({ trial }: { trial: Trial }) {
               r.matches.length ? (
                 <div className="space-y-4">
                   <div className="border-b border-border pb-3">
-                    <h4 className="text-xs font-bold text-accent">AI 질문</h4>
+                    <h4 className="text-xs font-bold text-muted-foreground">AI 질문</h4>
                     <p className="mt-1 font-hand text-3xl leading-tight">{r.question}</p>
                   </div>
                   {r.matches.map((m) => {

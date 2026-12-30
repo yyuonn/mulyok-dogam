@@ -6,6 +6,7 @@ import { useMul } from '@/lib/mul/store'
 import type { Decision, Diary } from '@/lib/mul/types'
 import { cn } from '@/lib/utils'
 import { ItemArt } from './item-art'
+import { Stamp } from './primitives'
 
 export interface ShelfEntry {
   key: string
@@ -56,14 +57,9 @@ export function Shelf({ items, label }: { items: ShelfEntry[]; label: string }) 
           <>
             <span className="mx-auto grid min-h-36 w-full max-w-48 grid-rows-[2rem_1fr] justify-items-center pb-2">
               {item.decision && (
-                <span
-                  className={cn(
-                    'mr-2 self-start justify-self-end -rotate-6 rounded-md border px-1.5 py-0.5 text-xs font-black',
-                    item.decision === 'bought' ? 'border-accent text-accent' : 'border-primary text-primary',
-                  )}
-                >
+                <Stamp className="mr-2 self-start justify-self-end">
                   {item.decision === 'bought' ? '구매' : '보류'}
-                </span>
+                </Stamp>
               )}
               <ItemArt kind={item.art} className="row-start-2 w-28 max-w-[80%] self-end" />
             </span>
@@ -105,7 +101,7 @@ export function Shelf({ items, label }: { items: ShelfEntry[]; label: string }) 
               <button
                 type="button"
                 onClick={item.onRetro}
-                className="mx-auto mt-2 min-h-11 w-[91%] max-w-48 rounded-xl border border-primary bg-card text-sm font-bold text-primary"
+                className="mx-auto mt-2 min-h-12 w-[91%] max-w-48 rounded-xl border border-primary bg-card text-sm font-bold text-primary"
               >
                 지금 마음 적기
                 <span className="sr-only">
@@ -135,7 +131,7 @@ export function Plaque({
   return (
     <span
       className={cn(
-        'mx-auto flex w-[91%] flex-col items-center gap-1 rounded-lg border border-border bg-card px-1 py-2 text-center [overflow-wrap:anywhere]',
+        'mx-auto flex w-[91%] flex-col items-center gap-1 rounded-xl border border-border bg-card px-1 py-2 text-center [overflow-wrap:anywhere]',
         className,
       )}
     >

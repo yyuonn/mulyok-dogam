@@ -7,7 +7,7 @@ import { itemFor } from '@/lib/mul/items'
 import { computeStats } from '@/lib/mul/selectors'
 import { useMul } from '@/lib/mul/store'
 import { ItemArt } from '../item-art'
-import { PaperButton } from '../primitives'
+import { ExampleTag, PaperButton } from '../primitives'
 import { Building, WorldScene } from '../world-scene'
 
 const scenes = {
@@ -71,13 +71,13 @@ export function HomeScreen() {
       <section className="border-y border-border">
         <div className="flex items-center justify-between border-b border-dashed border-border py-2 text-xs font-bold">
           <span className="tracking-widest">물욕도감</span>
-          <span className="font-mono text-accent">{scene.tag}</span>
+          <span className="text-muted-foreground">{scene.tag}</span>
         </div>
         <div className="py-3">
           <WorldScene id={id} />
         </div>
         <div className="flex items-center gap-3 border-t border-dashed border-border py-3">
-          <span className="shrink-0 rounded-full border border-accent px-2.5 py-1 text-xs font-bold text-accent">{scene.role}</span>
+          <span className="shrink-0"><ExampleTag>{scene.role}</ExampleTag></span>
           <p className="font-hand text-[23px] leading-tight">{scene.quote}</p>
         </div>
       </section>
@@ -102,7 +102,7 @@ export function HomeScreen() {
             {pending.slice(0, 2).map(t => (
               <button type="button" key={t.id} onClick={() => push({name:'trial', id:t.id})}
                 className="flex min-h-12 w-full items-center gap-3 text-left">
-                <span className="shrink-0 text-xs font-bold text-accent">{t.isExample ? '예시' : '내 재판'}</span>
+                <span className="shrink-0"><ExampleTag>{t.isExample ? '예시' : '내 재판'}</ExampleTag></span>
                 <span className="flex-1 truncate font-bold">{t.title}</span>
                 <span className="text-sm">{won(t.price)}</span>
               </button>
@@ -116,11 +116,11 @@ export function HomeScreen() {
           </dl>
         )}
         {id === 'museum' && (latest ? (
-          <button type="button" onClick={() => push({name:'diaryDetail', id:latest.id})} className="flex items-center justify-center gap-4 rounded-xl bg-muted py-3">
+          <button type="button" onClick={() => push({name:'diaryDetail', id:latest.id})} className="flex items-center justify-center gap-4 rounded-2xl bg-muted py-3">
             <ItemArt kind={itemFor(latest.title, latest.category)} className="w-20" />
             <span className="max-w-[58%] truncate font-bold">{latest.title}<br/><small>{latest.decision === 'bought' ? '샀어요' : '안 샀어요'} · 총 {saved.length}점</small></span>
           </button>
-        ) : <p className="rounded-xl bg-muted py-4 text-center">현재 전시 중인 작품 〈선반〉 · 작자 미상</p>)}
+        ) : <p className="rounded-2xl bg-muted py-4 text-center">현재 전시 중인 작품 〈선반〉 · 작자 미상</p>)}
         {id === 'inner' && (
           <p className="ruled line-clamp-3 break-words leading-8">{feeling ? feeling.retros.at(-1)?.text || feeling.feeling : '아직은 고요해요. 오늘의 마음을 일기에 남겨 보세요.'}</p>
         )}

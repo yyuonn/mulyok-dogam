@@ -140,9 +140,9 @@ export function DiaryEditor({ id }: { id?: string }) {
               <dt className="text-muted-foreground">분야</dt>
               <dd>{source.category}</dd>
               <dt className="text-muted-foreground">날짜</dt>
-              <dd className="font-mono">{formatDate(source.date)}</dd>
+              <dd className="tabular-nums">{formatDate(source.date)}</dd>
               <dt className="text-muted-foreground">선택</dt>
-              <dd className="font-bold text-accent">
+              <dd className="font-bold">
                 {source.decision === 'bought' ? '샀어요' : '안 샀어요'}
               </dd>
             </dl>

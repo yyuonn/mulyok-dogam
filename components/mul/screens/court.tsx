@@ -34,7 +34,7 @@ export function CourtScreen() {
       {draft && (
         <button
           type="button"
-          className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-dashed border-accent bg-muted px-3 py-3 text-left"
+          className="mb-4 flex items-center justify-between gap-3 rounded-2xl border border-dashed border-primary bg-muted px-3 py-3 text-left"
           onClick={() => push({ name: 'diaryEdit', id: draft.id })}
         >
           <span className="min-w-0 truncate font-bold">{draft.title} · {won(draft.price)}</span>
@@ -56,8 +56,8 @@ export function CourtScreen() {
               className={cn(
                 'relative min-h-11 flex-1 border border-b-0 px-2 text-[15px] transition-colors focus-visible:outline-2 focus-visible:outline-ring',
                 active
-                  ? 'z-10 -mb-px rounded-t-xl border-border bg-card pb-px font-black text-primary'
-                  : 'rounded-t-xl border-transparent text-muted-foreground hover:bg-muted hover:text-foreground',
+                  ? 'z-10 -mb-px rounded-t-2xl border-border bg-card pb-px font-black text-primary'
+                  : 'rounded-t-2xl border-transparent text-muted-foreground hover:bg-muted hover:text-foreground',
               )}
             >
               {t.label}
@@ -70,7 +70,7 @@ export function CourtScreen() {
         id="court-panel"
         role="tabpanel"
         aria-labelledby={`court-tab-${courtTab}`}
-        className="rounded-b-xl border border-border bg-card px-4 pt-4 pb-5"
+        className="rounded-b-2xl border border-border bg-card px-4 pt-4 pb-5"
       >
         {courtTab === 'live' &&
           live.map((trial) => (
@@ -80,7 +80,7 @@ export function CourtScreen() {
                 <PaperButton variant="quiet" onClick={() => push({ name: 'trial', id: trial.id })}>
                   의견 {trial.comments.length}개 보기
                 </PaperButton>
-                <PaperButton variant="outline" onClick={() => push({ name: 'newTrial' })} className="min-h-11 px-3">
+                <PaperButton variant="outline" onClick={() => push({ name: 'newTrial' })} className="px-3">
                   + 내 고민 올리기
                 </PaperButton>
               </div>

@@ -92,7 +92,7 @@ export function VotePanel({ trial }: { trial: Trial }) {
   ]
 
   return (
-    <div className="mt-5 flex flex-col gap-4">
+    <div className="mt-5 flex flex-col gap-4 [@media(max-height:820px)]:mt-4">
       <div className="grid grid-cols-1 gap-2 min-[350px]:grid-cols-2" role="group" aria-label="배심원 투표">
         {options.map((o) => {
           const active = trial.myVote === o.v
@@ -105,7 +105,7 @@ export function VotePanel({ trial }: { trial: Trial }) {
               className={cn(
                 'min-h-12 rounded-xl border px-1 text-[15px] min-[380px]:text-base font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
                 active
-                  ? 'border-primary bg-primary text-primary-foreground'
+                  ? 'border-primary bg-primary text-primary-foreground underline underline-offset-4'
                   : 'border-primary bg-card text-primary hover:bg-muted',
               )}
             >
@@ -129,7 +129,7 @@ export function VotePanel({ trial }: { trial: Trial }) {
         </div>
       )}
       <p role="status" className="empty:hidden">
-        {quip && <span className="font-hand text-2xl text-accent">{'“제가 와서 더 어려워졌네요.”'}</span>}
+        {quip && <span className="font-hand text-2xl">{'“제가 와서 더 어려워졌네요.”'}</span>}
       </p>
     </div>
   )

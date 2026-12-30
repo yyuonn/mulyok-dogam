@@ -67,7 +67,7 @@ function SpacePanel({ spaceName, onTour }: { spaceName: string; onTour: () => vo
 
       {saved.length === 0 ? (
         <div className="spotlight flex flex-col items-center gap-5 px-2 pt-10 pb-4">
-          <div aria-hidden="true" className="h-2.5 w-full bg-foreground/85" />
+          <div aria-hidden="true" className="h-2.5 w-full bg-primary shadow-[0_5px_0_0_var(--border)]" />
           <Plaque title={'현재 전시 중인 작품 <선반>'} meta="작자 미상" className="w-[80%] py-2" />
           <PaperButton onClick={() => push({ name: 'diaryEdit' })}>첫 일기 쓰기</PaperButton>
         </div>

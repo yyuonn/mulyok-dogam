@@ -42,7 +42,7 @@ function WorldList({ value, onChange, name }: { value: WorldId; onChange: (w: Wo
               </span>
               <span className="flex flex-1 flex-col">
                 <span className={cn('text-[17px]', active ? 'font-black' : 'font-bold')}>{w.name}</span>
-                <span className="text-sm text-muted-foreground">
+                <span className="text-sm text-pretty text-muted-foreground">
                   {w.space} · {w.tagline}
                 </span>
               </span>
@@ -75,13 +75,13 @@ export function WorldSelectScreen() {
     <div className="flex flex-col gap-6">
       <div className="world-print flex items-center justify-center gap-4 rounded-2xl bg-muted p-4">
         <Clerk className="w-24" />
-        <p className="rounded-2xl bg-card px-3 py-2 text-[15px] font-bold">
+        <p className="rounded-xl bg-card px-3 py-2 text-[15px] font-bold">
           <span className="mb-1 block text-xs font-bold text-primary">지갑 서기</span>
           어느 세계로 접수할까요?
         </p>
       </div>
       <div className="flex flex-col gap-1">
-        <h2 className="text-[26px] leading-tight font-black text-balance">기록할 세계를 골라 주세요</h2>
+        <h2 className="text-2xl leading-tight font-black text-balance">기록할 세계를 골라 주세요</h2>
         <p className="text-sm leading-relaxed text-muted-foreground">
           기록은 이 브라우저에만 저장돼요. 브라우저 데이터를 지우면 기록도 사라져요. 세계는 설정에서 바꿀 수 있어요.
         </p>

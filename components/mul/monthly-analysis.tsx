@@ -227,11 +227,11 @@ function Period({
         </span>
         <strong>총 {s.stats.saved.length}건</strong>
       </div>
-      <ol className="grid grid-cols-3 divide-x divide-border rounded-xl border border-border bg-card text-center">
+      <ol className="grid grid-cols-3 divide-x divide-border rounded-2xl border border-border bg-card text-center">
         {s.period.map((m, i) => (
           <li key={m} className="space-y-1 py-3">
             <div className="text-xs font-bold text-muted-foreground">{Number(m.slice(-2))}월</div>
-            <strong className={s.input.months[i] ? 'text-lg tabular-nums' : 'text-lg text-accent'}>
+            <strong className="text-lg tabular-nums">
               {s.input.months[i]}건
             </strong>
           </li>
@@ -241,9 +241,9 @@ function Period({
         <div className="space-y-1 text-sm">
           <p>분석하려면 매달 1건 이상, 총 15건의 일기가 필요해요.</p>
           {!!s.missing.length && (
-            <p className="font-bold text-accent">기록이 없는 달 · {s.missing.map(monthName).join(', ')}</p>
+            <p className="font-bold">기록이 없는 달 · {s.missing.map(monthName).join(', ')}</p>
           )}
-          {!!s.needed && <p className="font-bold text-accent">총 15건까지 {s.needed}건 더 필요해요.</p>}
+          {!!s.needed && <p className="font-bold">총 15건까지 {s.needed}건 더 필요해요.</p>}
         </div>
       )}
       {mode !== 'off' && !enabled && s.eligible && (
@@ -251,7 +251,7 @@ function Period({
       )}
       <LocalStats summary={s} />
       {outdated && (
-        <p className="text-sm text-accent" role="status">
+        <p className="text-sm text-muted-foreground" role="status">
           기록이 바뀌어 이전 분석을 지웠어요.{s.eligible ? ' 다시 요청하면 새 결과로 갱신해요.' : ''}
         </p>
       )}

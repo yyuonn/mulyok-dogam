@@ -29,7 +29,7 @@ export function AiSettings() {
       <h2 id="ai-settings" className="text-xl font-black">
         AI 사용 및 전송 권한
       </h2>
-      <p className="text-sm text-accent">
+      <p className="text-sm text-muted-foreground">
         {mode === 'mock' ? mockNote : '국내 만 18세 이상 전용 · Google Gemini'}
       </p>
       <Switch
@@ -289,7 +289,7 @@ function RequestControl<F extends Feature>({
       className="flex flex-col gap-3 border-t border-border pt-4 [overflow-wrap:anywhere]"
     >
       <h3 className="text-base font-black">{features[feature]}</h3>
-      {mode === 'mock' && <p className="text-xs font-bold text-accent">{mockNote}</p>}
+      {mode === 'mock' && <p className="text-xs font-bold text-muted-foreground">{mockNote}</p>}
       {writer && (
         <p className="text-sm text-muted-foreground">
           {limited

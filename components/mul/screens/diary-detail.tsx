@@ -39,10 +39,10 @@ export function DiaryDetail({ id }: { id: string }) {
       <header className="flex flex-col items-center gap-4 border-b border-border pb-5 text-center">
         <ItemArt kind={itemFor(diary.title, diary.category)} className="h-32" />
         <div className="flex flex-col items-center gap-1">
-          <p className="font-mono text-xs text-muted-foreground">
+          <p className="text-xs text-muted-foreground tabular-nums">
             {formatDate(diary.date)} · {diary.category}
           </p>
-          <h2 className="text-[26px] leading-tight font-black">{diary.title}</h2>
+          <h2 className="text-2xl leading-tight font-black">{diary.title}</h2>
         </div>
         <Stamp>{diary.decision === 'bought' ? '구매' : '보류'}</Stamp>
       </header>
@@ -112,7 +112,7 @@ export function DiaryDetail({ id }: { id: string }) {
               <ol className="flex flex-col gap-3">
                 {diary.retros.map((r) => (
                   <li key={r.id} className="flex flex-col">
-                    <span className="font-mono text-xs text-muted-foreground">{formatDate(r.date)}</span>
+                    <span className="text-xs text-muted-foreground tabular-nums">{formatDate(r.date)}</span>
                     <p className="ruled leading-8 whitespace-pre-wrap">{r.text}</p>
                   </li>
                 ))}

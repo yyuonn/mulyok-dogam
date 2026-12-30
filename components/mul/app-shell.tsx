@@ -6,6 +6,7 @@ import { useLayoutEffect, type CSSProperties } from 'react'
 import { getWorld } from '@/lib/mul/sample-data'
 import { MulProvider, useMul, type TabName, type View } from '@/lib/mul/store'
 import { cn } from '@/lib/utils'
+import { ExampleTag } from './primitives'
 import { MainHome } from './screens/main-home'
 import { HomeScreen } from './screens/home'
 import { CourtScreen } from './screens/court'
@@ -133,7 +134,7 @@ function Shell() {
             ) : (
               <span
                 aria-hidden="true"
-                className="flex h-11 w-12 items-center justify-center font-mono text-[11px] text-accent"
+                className="flex h-11 w-12 items-center justify-center font-mono text-xs text-muted-foreground"
                 style={{ letterSpacing: 0 }}
               >
                 {!themed ? '[o_o]' : world.symbol}
@@ -142,7 +143,7 @@ function Shell() {
             <h1 id="screen-title" tabIndex={-1} className="flex flex-1 items-center gap-2 truncate text-lg font-black outline-none">
               {view.name === 'worldHome' ? world.name : TITLES[view.name]}
               {view.name === 'court' && (
-                <span className="rounded-full border border-accent px-2 py-px text-[11px] font-bold text-accent">체험판</span>
+                <ExampleTag>체험판</ExampleTag>
               )}
             </h1>
             {!isWorld && view.name !== 'settings' && (

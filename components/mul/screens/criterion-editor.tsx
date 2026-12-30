@@ -3,7 +3,6 @@
 import { useState } from 'react'
 import { addCriterion, editCriterion } from '@/lib/mul/actions'
 import { formatDate, uid, won } from '@/lib/mul/format'
-import { cn } from '@/lib/utils'
 import { useMul } from '@/lib/mul/store'
 import type { Diary } from '@/lib/mul/types'
 import { Field, PaperButton, PageTitle, textareaClass } from '../primitives'
@@ -98,7 +97,7 @@ export function CriterionEditor({
           onChange={(e) => setText(e.target.value)}
           placeholder="예: 노트북과 텀블러를 같이 넣고 지퍼 잠가 보기"
           aria-invalid={!!error && !text.trim()}
-          className={cn(textareaClass, 'font-hand text-2xl')}
+          className={textareaClass}
         />
       </Field>
 
