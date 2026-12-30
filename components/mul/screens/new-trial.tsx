@@ -1,13 +1,15 @@
 'use client'
 
 import { useRef, useState } from 'react'
+import { DraftBar, useDraft, useKeepDraft } from '../draft'
 import { editTrial, hideContext, keepsEvidence, postTrial } from '@/lib/mul/actions'
-import { publicEvidence } from '@/lib/ai/prepare'
+import { publicEvidence, submitEvidence, validEvidence } from '@/lib/ai/prepare'
 import { formatDate, parsePrice, uid, won } from '@/lib/mul/format'
 import { CATEGORIES } from '@/lib/mul/sample-data'
 import { memoFor, type Memo } from '@/lib/mul/selectors'
 import { useMul } from '@/lib/mul/store'
 import type { Category, TrialContext, Visibility, Evidence } from '@/lib/mul/types'
+import { EvidencePicker } from '../evidence-picker'
 import { ItemArt } from '../item-art'
 import { ChoiceGroup, Field, PaperButton, Switch, inputClass, textareaClass } from '../primitives'
 
@@ -34,15 +36,36 @@ const emptyContext = (): TrialContext => ({
 })
 
 export function NewTrialScreen({ editId }: { editId?: string }) {
+  const [round, setRound] = useState(0)
+  return <TrialForm key={round} editId={editId} onReset={() => setRound((n) => n + 1)} />
+}
+
+function TrialForm({ editId, onReset }: { editId?: string; onReset: () => void }) {
   const { data, update, replace, back } = useMul()
   const source = data.trials.find((t) => t.id === editId && t.owner === 'me' && !t.isExample)
   const linked = source && data.diaries.find((d) => d.trialId === source.id)
-  const [title, setTitle] = useState(source?.title ?? '')
-  const [price, setPrice] = useState(source ? String(source.price) : '')
-  const [category, setCategory] = useState<Category | ''>(source?.category ?? '')
-  const [worry, setWorry] = useState(source?.worry ?? '')
-  const [context, setContext] = useState<TrialContext>(() => source?.context ?? emptyContext())
-  const [visibility, setVisibility] = useState<Visibility>(source?.visibility ?? 'friends')
+  const draft = useDraft(
+    `trial:${editId ?? 'new'}`,
+    () => ({
+      title: source?.title ?? '',
+      price: source ? String(source.price) : '',
+      category: (source?.category ?? '') as Category | '',
+      worry: source?.worry ?? '',
+      context: source?.context ?? emptyContext(),
+      visibility: source?.visibility ?? ('friends' as Visibility),
+      picked: [] as Evidence[],
+    }),
+    !editId,
+  )
+  const [title, setTitle] = useState(draft.values.title)
+  const [price, setPrice] = useState(draft.values.price)
+  const [category, setCategory] = useState(draft.values.category)
+  const [worry, setWorry] = useState(draft.values.worry)
+  const [context, setContext] = useState<TrialContext>(draft.values.context)
+  const [visibility, setVisibility] = useState(draft.values.visibility)
+  // Chosen while writing a new trial. A saved trial manages its evidence on its own page.
+  const [picked, setPicked] = useState(draft.values.picked)
+  const { dirty, failed, clear } = useKeepDraft(draft, { title, price, category, worry, context, visibility, picked })
   const [submitted, setSubmitted] = useState<Record<string, string>>({})
 
   const preview = useRef<HTMLDialogElement>(null)
@@ -53,10 +76,12 @@ export function NewTrialScreen({ editId }: { editId?: string }) {
   const setField = (key: ContextKey, patch: Partial<TrialContext[ContextKey]>) =>
     setContext((c) => ({ ...c, [key]: { ...c[key], ...patch } }))
 
-  const evidence =
-    source &&
-    category &&
-    keepsEvidence(source, { title: title.trim(), category, worry: worry.trim(), visibility })
+  const chosen = validEvidence(data, picked)
+  const evidence = !source
+    ? isPrivate
+      ? []
+      : chosen
+    : category && keepsEvidence(source, { title: title.trim(), category, worry: worry.trim(), visibility })
       ? publicEvidence(data, source)
       : []
   const card = (
@@ -109,11 +134,14 @@ export function NewTrialScreen({ editId }: { editId?: string }) {
       context,
     }
     if (source) {
-      if (update((d) => editTrial(d, source.id, input))) back()
+      if (!update((d) => editTrial(d, source.id, input))) return
+      clear()
+      back()
       return
     }
     const id = uid('t')
-    if (!update((d) => postTrial(d, id, input))) return
+    if (!update((d) => evidence.reduce((all, item) => submitEvidence(all, id, item), postTrial(d, id, input)))) return
+    clear()
     replace({ name: 'trial', id })
   }
 
@@ -213,6 +241,36 @@ export function NewTrialScreen({ editId }: { editId?: string }) {
         />
       </section>
 
+      {!source && !isPrivate && (
+        <section aria-label="증거">
+          <EvidencePicker
+            heading="h3"
+            action={(item) => {
+              const on = chosen.some((e) => e.diaryId === item.diaryId && e.excerpt === item.excerpt)
+              // One line per diary, so another line of the same diary takes its place.
+              const rest = chosen.filter((e) => e.diaryId !== item.diaryId)
+              if (!on && rest.length >= 3)
+                return <p className="text-sm">증거는 3개까지 붙일 수 있어요. 하나를 빼고 다시 골라 주세요.</p>
+              return (
+                <PaperButton
+                  block
+                  variant={on ? 'primary' : 'outline'}
+                  aria-pressed={on}
+                  onClick={() => setPicked(on ? rest : [...rest, item])}
+                >
+                  {on ? '✓ 붙였어요 · 누르면 빼요' : '증거로 붙이기'}
+                </PaperButton>
+              )
+            }}
+          />
+          {chosen.length > 0 && (
+            <p role="status" className="mt-3 text-sm font-bold">
+              증거 {chosen.length}개를 붙였어요. 아래 공개 카드 미리보기에서 볼 수 있어요.
+            </p>
+          )}
+        </section>
+      )}
+
       <section aria-labelledby="nt-ctx-h" className="flex flex-col gap-4">
         <div className="flex flex-col gap-1">
           <h3 id="nt-ctx-h" className="text-xl font-black">
@@ -294,6 +352,15 @@ export function NewTrialScreen({ editId }: { editId?: string }) {
         <PaperButton block onClick={submit}>
           {source ? '수정 저장하기' : isPrivate ? '혼자 판결하기' : '재판 올리기'}
         </PaperButton>
+        {dirty && (
+          <DraftBar
+            failed={failed}
+            onReset={() => {
+              clear()
+              onReset()
+            }}
+          />
+        )}
       </div>
     </div>
   )

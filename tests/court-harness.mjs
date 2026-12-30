@@ -31,7 +31,7 @@ export const send = (method, path, body, key, query = '', cookie = undefined) =>
   if (method === 'PUT') return api.voteShared(store, req, id)
   return method === 'GET' ? (id ? api.readShared(store, req, id) : api.listShared(store, req))
     : method === 'POST' ? api.publishShared(store, req)
-      : method === 'PATCH' ? api.decideShared(store, req, id) : api.removeShared(store, req, id)
+      : method === 'PATCH' ? api.changeShared(store, req, id) : api.removeShared(store, req, id)
 }
 
 export const browser = await chromium.launch({ channel: 'chrome' })

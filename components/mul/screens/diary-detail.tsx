@@ -9,13 +9,14 @@ import { itemFor } from '@/lib/mul/items'
 import { useMul } from '@/lib/mul/store'
 import { ItemArt } from '../item-art'
 import { Field, PaperButton, Stamp, textareaClass } from '../primitives'
+import { useDraftText } from '../draft'
 import { DeleteRecord } from '../delete-record'
 import { DiaryPaper } from './diary-list'
 
 export function DiaryDetail({ id }: { id: string }) {
   const { data, update, push } = useMul()
   const diary = data.diaries.find((d) => d.id === id)
-  const [retro, setRetro] = useState('')
+  const [retro, setRetro] = useDraftText(`retro:${id}`)
   const [error, setError] = useState('')
 
   if (!diary) return <p className="py-10 text-center text-muted-foreground">일기를 찾을 수 없어요.</p>

@@ -1,5 +1,5 @@
 import type { Decision, Vote } from '../mul/types'
-import { UUID, type SharedComment, type SharedInput, type SharedTrial } from './rules'
+import { UUID, type SharedComment, type SharedEvidence, type SharedInput, type SharedTrial } from './rules'
 
 // Proves which published trials belong to this browser. It is separate from the records,
 // so published trials can still be deleted after the records are reset.
@@ -62,8 +62,11 @@ export async function unpublish(id: string): Promise<Outcome> {
   return res?.status === 403 || res?.status === 400 ? 'denied' : 'failed'
 }
 
-export async function sendDecision(id: string, decision: Decision | null): Promise<Outcome | 'missing'> {
-  const res = await call('/' + id, 'PATCH', { decision })
+export async function sendChange(
+  id: string,
+  change: { decision: Decision | null } | { evidence: SharedEvidence[] },
+): Promise<Outcome | 'missing'> {
+  const res = await call('/' + id, 'PATCH', change)
   if (res?.ok) return 'done'
   if (res?.status === 404) return 'missing'
   return res?.status === 403 || res?.status === 400 ? 'denied' : 'failed'

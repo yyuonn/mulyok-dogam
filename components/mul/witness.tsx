@@ -1,12 +1,13 @@
 'use client'
 
 import { useRef, useState } from 'react'
-import { publicEvidence, setEvidence, witnessInput } from '@/lib/ai/prepare'
+import { publicEvidence, setEvidence, submitEvidence, witnessInput } from '@/lib/ai/prepare'
 import { formatDate, todayISO } from '@/lib/mul/format'
 import { memoFor, savedDiaries } from '@/lib/mul/selectors'
 import { useMul } from '@/lib/mul/store'
 import type { Trial, Evidence } from '@/lib/mul/types'
 import { AiRequest } from './ai-request'
+import { EvidencePicker } from './evidence-picker'
 import { PaperButton } from './primitives'
 import { FriendPreview } from './screens/new-trial'
 
@@ -41,9 +42,10 @@ function SubmitEvidence({ trial, item }: { trial: Trial; item: Evidence }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const submitted = publicEvidence(data, trial)
   if (trial.visibility === 'private') return null
-  if (submitted.some((e) => e.diaryId === item.diaryId))
-    return <p className="font-bold text-primary">친구 화면에 제출했어요.</p>
-  if (submitted.length >= 3)
+  if (submitted.some((e) => e.diaryId === item.diaryId && e.excerpt === item.excerpt))
+    return <p className="font-bold text-primary">✓ 증거로 제출했어요.</p>
+  // Another line of the same diary takes its place.
+  if (submitted.filter((e) => e.diaryId !== item.diaryId).length >= 3)
     return <p>증거는 3건까지 제출할 수 있어요. 아래에서 기존 증거를 먼저 철회해 주세요.</p>
   return (
     <>
@@ -53,8 +55,9 @@ function SubmitEvidence({ trial, item }: { trial: Trial; item: Evidence }) {
       <dialog ref={dialog} aria-label="제출할 증거 확인" className={modal}>
         <h3 className="text-xl font-black">이 발췌를 공개할까요?</h3>
         <p className="my-3 text-sm">
-          아래 상품명과 발췌만 {trial.visibility === 'public' ? '전체 공개' : '친구와 지인'} 카드에 더해요. 이
-          브라우저의 미리보기에서만 보여요.
+          {trial.sharedId
+            ? '지금 모두에게 공개 중인 고민이에요. 아래 상품명과 문장을 누구나 바로 볼 수 있어요.'
+            : '아래 상품명과 문장만 증거로 써요. ‘모두에게 공개하기’를 누르면 다른 사람도 볼 수 있어요.'}
         </p>
         <figure className="space-y-2 border-y border-dashed border-border py-4">
           <figcaption className="font-black">{item.title}</figcaption>
@@ -70,7 +73,7 @@ function SubmitEvidence({ trial, item }: { trial: Trial; item: Evidence }) {
           </PaperButton>
           <PaperButton
             onClick={() => {
-              if (update((d) => setEvidence(d, trial.id, item, true))) dialog.current?.close()
+              if (update((d) => submitEvidence(d, trial.id, item))) dialog.current?.close()
             }}
           >
             제출 확정
@@ -83,7 +86,17 @@ function SubmitEvidence({ trial, item }: { trial: Trial; item: Evidence }) {
 
 export function WitnessPanel({ trial }: { trial: Trial }) {
   const { data, mode, push } = useMul()
-  if (mode === 'off' || !data.settings.aiEnabled) return <Fallback trial={trial} />
+  if (mode === 'off') return <Fallback trial={trial} />
+  if (!data.settings.aiEnabled)
+    return (
+      <div className="flex flex-col items-start gap-3">
+        <Fallback trial={trial} />
+        <p className="text-sm">AI 증인은 지난 일기에서 이 고민과 관련된 기록을 찾아 줘요. AI 기능을 켜야 부를 수 있어요.</p>
+        <PaperButton variant="outline" onClick={() => push({ name: 'settings' })}>
+          AI 켜러 가기
+        </PaperButton>
+      </div>
+    )
   const today = todayISO()
   const { input, sources, hasRecords, start } = witnessInput(data, trial, today)
   const fallback = <Fallback trial={trial} />
@@ -95,6 +108,7 @@ export function WitnessPanel({ trial }: { trial: Trial }) {
       {!sources.length ? (
         <>
           <p>{hasRecords ? '이번 고민과 관련된 과거 소비 내역이 없어요.' : '과거 소비 내역이 없어요.'}</p>
+          <p className="text-sm">같은 분야의 다른 일기에 후기나 회고를 남기면 AI 증인을 부를 수 있어요.</p>
           {fallback}
         </>
       ) : (
@@ -174,9 +188,10 @@ export function EvidencePanel({ trial }: { trial: Trial }) {
   const [preview, setPreview] = useState(false)
   if (trial.visibility === 'private') return null
   const evidence = publicEvidence(data, trial)
-  if (!evidence.length && trial.isExample) return null
+  if (!evidence.length && trial.isExample && trial.decision) return null
   return (
     <section className="space-y-3 [overflow-wrap:anywhere]" aria-label="공개 카드 관리">
+      {!trial.decision && <EvidencePicker trialId={trial.id} action={(item) => <SubmitEvidence trial={trial} item={item} />} />}
       {evidence.map((item) => (
         <div key={item.diaryId} className="border-t border-dashed border-border pt-3 text-sm">
           <p className="font-bold">제출한 증거 · {item.title}</p>

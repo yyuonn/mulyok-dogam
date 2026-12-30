@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { checkShared, type SharedTrial } from '../lib/court/rules'
 import { courtStore } from '../lib/court/database'
-import { addComment, decideShared, listComments, listShared, publishShared, readShared, removeComment, removeShared, reportShared, voteShared, type CourtStore } from '../lib/court/server'
+import { addComment, changeShared, listComments, listShared, publishShared, readShared, removeComment, removeShared, reportShared, voteShared, type CourtStore } from '../lib/court/server'
 import { decideTrial, editTrial, linkShared, markSharedDecision, postTrial } from '../lib/mul/actions'
 import { restore } from '../lib/mul/storage'
 import { fresh } from './fixtures'
@@ -26,21 +26,22 @@ function request(method: string, body?: unknown, key: string | null = A, headers
   })
 }
 
-test('공개할 고민은 정해진 네 항목만 남기고 연락처와 잘못된 값을 막는다', () => {
-  const extra = { ...input, context: { money: '비밀' }, evidence: ['일기'], owner: 'me' }
-  assert.deepEqual(checkShared(extra), { input })
-  assert.deepEqual(checkShared({ ...input, worry: ' 3만원이면\n살까? ' }), { input: { ...input, worry: '3만원이면 살까?' } })
+test('공개할 고민은 정해진 항목만 남기고 연락처와 잘못된 값을 막는다', () => {
+  const extra = { ...input, context: { money: '비밀' }, evidence: [{ diaryId: 'd1', title: '지난 가방', excerpt: '지퍼가 안 잠겼다', body: '비밀' }], owner: 'me' }
+  assert.deepEqual(checkShared(extra), { input: { ...input, evidence: [{ title: '지난 가방', excerpt: '지퍼가 안 잠겼다' }] } })
+  assert.deepEqual(checkShared({ ...input, worry: ' 3만원이면\n살까? ' }), { input: { ...input, worry: '3만원이면 살까?', evidence: [] } })
   for (const bad of [
     null, [], {}, { ...input, title: ' ' }, { ...input, title: '가'.repeat(41) }, { ...input, worry: '가'.repeat(201) },
     { ...input, price: 0 }, { ...input, price: 1.5 }, { ...input, price: '1' }, { ...input, category: '차' },
     { ...input, worry: 'https://a.b' }, { ...input, worry: '010-0000-0000' }, { ...input, title: '김민수가 준 가방' },
+    ...['일기', ['일기'], [{ title: '가방' }], [{ title: '가방', excerpt: '가'.repeat(61) }], [{ title: '가방', excerpt: '010-0000-0000' }], Array(4).fill({ title: '가방', excerpt: '좋다' })].map((evidence) => ({ ...input, evidence })),
   ])
     assert('error' in checkShared(bad), JSON.stringify(bad))
 })
 
 test('재판소 서버는 원문 열쇠를 저장소에 넘기지 않고 잘못된 요청을 막는다', async () => {
   const seen: unknown[] = []
-  const entry: SharedTrial = { ...input, id: ID, decision: null, createdAt: '2026-12-30T00:00:00.000Z', mine: true, buy: 0, wait: 0, myVote: null, comments: 0, hidden: false, reported: false }
+  const entry: SharedTrial = { ...input, evidence: [], id: ID, decision: null, createdAt: '2026-12-30T00:00:00.000Z', mine: true, buy: 0, wait: 0, myVote: null, comments: 0, hidden: false, reported: false }
   const store: CourtStore = {
     read: async () => null,
     vote: async (voter) => (seen.push(voter), 'closed'),
@@ -51,6 +52,7 @@ test('재판소 서버는 원문 열쇠를 저장소에 넘기지 않고 잘못�
     list: async (owner) => (seen.push(owner), [entry]),
     add: async (owner, value) => (seen.push(owner, value), entry),
     decide: async (owner) => (seen.push(owner), 'denied'),
+    present: async (owner, _, evidence) => (seen.push(owner, evidence), 'done'),
     remove: async (owner) => (seen.push(owner), 'missing'),
   }
   const bad: [Promise<Response>, number][] = [
@@ -59,9 +61,11 @@ test('재판소 서버는 원문 열쇠를 저장소에 넘기지 않고 잘못�
     [publishShared(store, request('POST', input, null)), 400],
     [publishShared(store, request('POST', input, 'short')), 400],
     [publishShared(store, request('POST', { ...input, price: -1 })), 400],
-    [decideShared(store, request('PATCH', { decision: 'x' }), ID), 400],
-    [decideShared(store, request('PATCH', {}), ID), 400],
-    [decideShared(store, request('PATCH', { decision: null }), '1 or 1=1'), 400],
+    [changeShared(store, request('PATCH', { decision: 'x' }), ID), 400],
+    [changeShared(store, request('PATCH', {}), ID), 400],
+    [changeShared(store, request('PATCH', { evidence: [{ title: '가방' }] }), ID), 400],
+    [changeShared(store, request('PATCH', { evidence: [] }, null), ID), 400],
+    [changeShared(store, request('PATCH', { decision: null }), '1 or 1=1'), 400],
     [removeShared(store, request('DELETE', undefined, A, { origin: 'https://example.org' }), ID), 403],
     [removeShared(store, request('DELETE', undefined, null), ID), 400],
   ]
@@ -88,8 +92,12 @@ test('재판소 서버는 원문 열쇠를 저장소에 넘기지 않고 잘못�
   assert(!JSON.stringify(seen).includes(A))
   seen.length = 0
   assert.equal((await publishShared(store, request('POST', { ...input, secret: 1 }))).status, 201)
-  assert.deepEqual(seen[1], input)
-  assert.equal((await decideShared(store, request('PATCH', { decision: 'bought' }, B), ID)).status, 403)
+  assert.deepEqual(seen[1], { ...input, evidence: [] })
+  assert.equal((await changeShared(store, request('PATCH', { decision: 'bought' }, B), ID)).status, 403)
+  const proof = { title: '지난 가방', excerpt: '지퍼가 안 잠겼다' }
+  assert.equal((await changeShared(store, request('PATCH', { evidence: [{ ...proof, diaryId: 'd1' }] }), ID)).status, 200)
+  assert.deepEqual(seen.pop(), [proof])
+  seen.pop()
   assert.equal((await removeShared(store, request('DELETE'), ID)).status, 404)
   assert.equal((await readShared(store, request('GET'), ID)).status, 404)
   assert.equal((await voteShared(store, request('PUT', { vote: 'buy' }, B), ID)).status, 409)

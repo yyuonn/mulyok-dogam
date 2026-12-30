@@ -161,8 +161,16 @@ export function postTrial(d: AppData, id: string, input: NewTrialInput): AppData
 }
 
 // Links a trial to its public copy, or removes the link when sharedId is null.
-export const linkShared = (d: AppData, id: string, sharedId: string | null) =>
-  mapTrial(d, id, (t) => ({ ...t, sharedId: sharedId ?? undefined, sharedDecision: sharedId ? null : undefined }))
+export const linkShared = (d: AppData, id: string, sharedId: string | null, evidence = '[]') =>
+  mapTrial(d, id, (t) => ({
+    ...t,
+    sharedId: sharedId ?? undefined,
+    sharedDecision: sharedId ? null : undefined,
+    sharedEvidence: sharedId ? evidence : undefined,
+  }))
+
+export const markSharedEvidence = (d: AppData, id: string, evidence: string) =>
+  mapTrial(d, id, (t) => (t.sharedId ? { ...t, sharedEvidence: evidence } : t))
 
 export const markSharedDecision = (d: AppData, id: string, decision: Decision | null) =>
   mapTrial(d, id, (t) => (t.sharedId ? { ...t, sharedDecision: decision } : t))

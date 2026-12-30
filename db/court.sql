@@ -1,4 +1,5 @@
--- Trials that their owners chose to publish. Private context, evidence and diaries are never stored here.
+-- Trials that their owners chose to publish. Private context and diaries are never stored here;
+-- evidence holds only the diary lines the owner picked and confirmed.
 create table if not exists shared_trials (
   id uuid primary key default gen_random_uuid(),
   -- SHA-256 of a random key that only the owner's browser keeps
@@ -12,6 +13,9 @@ create table if not exists shared_trials (
   reviewed boolean not null default false,
   created_at timestamptz not null default now()
 );
+-- [{ title, excerpt }], at most three
+alter table shared_trials add column if not exists evidence jsonb not null default '[]'
+  check (jsonb_typeof(evidence) = 'array' and jsonb_array_length(evidence) <= 3 and length(evidence::text) < 2000);
 create index if not exists shared_trials_created_at on shared_trials (created_at desc);
 create index if not exists shared_trials_owner on shared_trials (owner_hash, created_at desc);
 

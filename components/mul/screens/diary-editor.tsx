@@ -2,9 +2,10 @@
 
 import { useState } from 'react'
 import type { Sticker, StickerFace } from '@/lib/mul/stickers'
+import { DraftBar, useDraft, useKeepDraft } from '../draft'
 import { StickerPicker } from '../characters'
 import { saveDiary } from '@/lib/mul/actions'
-import { formatDate, parsePrice, todayISO, uid, won } from '@/lib/mul/format'
+import { formatDate, parsePrice, todayISO, won } from '@/lib/mul/format'
 import { CATEGORIES, FEELINGS } from '@/lib/mul/sample-data'
 import { WriterPanel } from '../ai-panels'
 import { useMul } from '@/lib/mul/store'
@@ -17,40 +18,65 @@ type RatingValue = '1' | '2' | '3' | '4' | '5' | 'later'
 type FeelingValue = (typeof FEELINGS)[number] | 'custom'
 
 export function DiaryEditor({ id }: { id?: string }) {
+  const [round, setRound] = useState(0)
+  return <DiaryForm key={round} id={id} onReset={() => setRound((n) => n + 1)} />
+}
+
+function DiaryForm({ id, onReset }: { id?: string; onReset: () => void }) {
   const { data, update, replace, back } = useMul()
   const source = id ? data.diaries.find((d) => d.id === id) : undefined
   const locked = !!source?.draft
 
   const skippedFeeling = source?.decision === 'skipped' ? source.feeling : ''
   const presetFeeling = (FEELINGS as readonly string[]).includes(skippedFeeling)
-  const [diaryId] = useState(() => id ?? uid('d'))
-  const [sticker, setSticker] = useState<Sticker | undefined>(source?.sticker)
-  const [stickerFace, setStickerFace] = useState<StickerFace>(() => {
-    if (source?.sticker) return source.stickerFace ?? 'cat'
-    const latest = data.diaries.filter((d) => d.sticker).sort((a, b) => b.createdAt - a.createdAt)[0]
-    return latest?.stickerFace ?? 'cat'
+  const draft = useDraft(
+    `diary:${id ?? 'new'}`,
+    () => {
+      const latest = data.diaries.filter((d) => d.sticker).sort((a, b) => b.createdAt - a.createdAt)[0]
+      return {
+        sticker: source?.sticker,
+        stickerFace: (source?.sticker ? source.stickerFace : latest?.stickerFace) ?? ('cat' as StickerFace),
+        body: source?.body ?? '',
+        title: source?.title ?? '',
+        price: source ? String(source.price) : '',
+        category: (source?.category ?? '') as Category | '',
+        date: source?.date ?? todayISO(),
+        decision: (source?.decision ?? '') as Decision | '',
+        worry: source?.worry ?? '',
+        rating: (source && source.decision === 'bought' && !source.draft
+          ? source.rating === null
+            ? 'later'
+            : String(source.rating)
+          : '') as RatingValue | '',
+        feeling: (skippedFeeling ? (presetFeeling ? skippedFeeling : 'custom') : '') as FeelingValue | '',
+        customFeeling: presetFeeling ? '' : skippedFeeling,
+        emotion: source?.decision === 'bought' ? source.feeling : '',
+        review: source?.decision === 'bought' ? source.review : '',
+        thought: source?.decision === 'skipped' ? source.review : '',
+      }
+    },
+    !id,
+  )
+  // Kept with the draft so that AI results for unfinished writing still belong to it.
+  const diaryId = id ?? draft.id
+  const [sticker, setSticker] = useState<Sticker | undefined>(draft.values.sticker)
+  const [stickerFace, setStickerFace] = useState(draft.values.stickerFace)
+  const [body, setBody] = useState(draft.values.body)
+  const [title, setTitle] = useState(draft.values.title)
+  const [price, setPrice] = useState(draft.values.price)
+  const [category, setCategory] = useState(draft.values.category)
+  const [date, setDate] = useState(draft.values.date)
+  const [decision, setDecision] = useState(draft.values.decision)
+  const [worry, setWorry] = useState(draft.values.worry)
+  const [rating, setRating] = useState(draft.values.rating)
+  const [feeling, setFeeling] = useState(draft.values.feeling)
+  const [customFeeling, setCustomFeeling] = useState(draft.values.customFeeling)
+  const [emotion, setEmotion] = useState(draft.values.emotion)
+  const [review, setReview] = useState(draft.values.review)
+  const [thought, setThought] = useState(draft.values.thought)
+  const { dirty, failed, clear } = useKeepDraft(draft, {
+    sticker, stickerFace, body, title, price, category, date, decision, worry, rating, feeling, customFeeling, emotion, review, thought,
   })
-  const [body, setBody] = useState(source?.body ?? '')
-  const [title, setTitle] = useState(source?.title ?? '')
-  const [price, setPrice] = useState(source ? String(source.price) : '')
-  const [category, setCategory] = useState<Category | ''>(source?.category ?? '')
-  const [date, setDate] = useState(source?.date ?? todayISO())
-  const [decision, setDecision] = useState<Decision | ''>(source?.decision ?? '')
-  const [worry, setWorry] = useState(source?.worry ?? '')
-  const [rating, setRating] = useState<RatingValue | ''>(
-    source && source.decision === 'bought' && !source.draft
-      ? source.rating === null
-        ? 'later'
-        : (String(source.rating) as RatingValue)
-      : '',
-  )
-  const [feeling, setFeeling] = useState<FeelingValue | ''>(
-    skippedFeeling ? (presetFeeling ? (skippedFeeling as FeelingValue) : 'custom') : '',
-  )
-  const [customFeeling, setCustomFeeling] = useState(presetFeeling ? '' : skippedFeeling)
-  const [emotion, setEmotion] = useState(source?.decision === 'bought' ? source.feeling : '')
-  const [review, setReview] = useState(source?.decision === 'bought' ? source.review : '')
-  const [thought, setThought] = useState(source?.decision === 'skipped' ? source.review : '')
   const [submitted, setSubmitted] = useState<Record<string, string>>({})
 
   if (id && !source) return <p>수정할 일기를 찾을 수 없어요.</p>
@@ -106,6 +132,7 @@ export function DiaryEditor({ id }: { id?: string }) {
       createdAt: source?.createdAt ?? Date.now(),
     }
     if (!update((d) => saveDiary(d, diary))) return
+    clear()
     if (source && !source.draft) back()
     else replace({ name: 'diaryDetail', id: diary.id })
   }
@@ -345,6 +372,15 @@ export function DiaryEditor({ id }: { id?: string }) {
       <PaperButton block onClick={save}>
         일기 저장하기
       </PaperButton>
+      {dirty && (
+        <DraftBar
+          failed={failed}
+          onReset={() => {
+            clear()
+            onReset()
+          }}
+        />
+      )}
       {source?.draft && <DeleteRecord kind="초안" id={source.id} />}
     </div>
   )

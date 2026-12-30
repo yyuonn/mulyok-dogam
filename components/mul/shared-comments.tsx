@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { useDraftText } from './draft'
 import { deleteComment, fetchComments, sendComment, sendReport } from '@/lib/court/client'
 import { checkComment, COMMENT_LIMIT, type SharedComment, type SharedTrial } from '@/lib/court/rules'
 import { inputClass, PaperButton } from './primitives'
@@ -56,10 +57,11 @@ export function SharedComments({
   onClosed: (notice: string) => void
 }) {
   const id = useId()
-  const [open, setOpen] = useState(false)
+  const [text, setText] = useDraftText(`shared:${entry.id}`)
+  // An unsent comment is shown again when its writer comes back.
+  const [open, setOpen] = useState(!!text && !entry.decision)
   const [list, setList] = useState<SharedComment[] | null>(null)
   const [failed, setFailed] = useState(false)
-  const [text, setText] = useState('')
   const [error, setError] = useState('')
   const busy = useRef(false)
   const [sending, setSending] = useState(false)

@@ -171,9 +171,9 @@ function MyTrial({ trial }: { trial: Trial }) {
         </PaperButton>
       )}
 
-      <SharePanel trial={trial} />
-      {!trial.decision && <WitnessPanel trial={trial} />}
       <EvidencePanel trial={trial} />
+      {!trial.decision && <WitnessPanel trial={trial} />}
+      <SharePanel trial={trial} />
       {!trial.isExample && (
         <div className="grid grid-cols-2 gap-2 border-t border-border pt-4">
           <PaperButton

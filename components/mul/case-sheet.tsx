@@ -8,6 +8,7 @@ import { voteCounts } from '@/lib/mul/selectors'
 import { useMul } from '@/lib/mul/store'
 import type { Trial, Vote } from '@/lib/mul/types'
 import { cn } from '@/lib/utils'
+import { useDraftText } from './draft'
 import { ItemArt } from './item-art'
 import { ExampleTag, PaperButton, Transcript, inputClass } from './primitives'
 
@@ -178,7 +179,7 @@ export function CommentList({ trial, highlightFirst }: { trial: Trial; highlight
 
 export function CommentForm({ trialId }: { trialId: string }) {
   const { update } = useMul()
-  const [text, setText] = useState('')
+  const [text, setText] = useDraftText(`comment:${trialId}`)
   const [error, setError] = useState('')
 
   const shownError = text.trim() ? '' : error

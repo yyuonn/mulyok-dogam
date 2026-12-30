@@ -1,39 +1,70 @@
 'use client'
 
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
-import { fetchShared, publish, readShared, sendDecision, sendVote, unpublish } from '@/lib/court/client'
-import { checkShared, type SharedTrial } from '@/lib/court/rules'
-import { linkShared, markSharedDecision } from '@/lib/mul/actions'
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { evidenceKey, evidenceShown } from '@/lib/ai/prepare'
+import { fetchShared, publish, readShared, sendChange, sendVote, unpublish } from '@/lib/court/client'
+import { checkShared, type SharedEvidence, type SharedTrial } from '@/lib/court/rules'
+import { linkShared, markSharedDecision, markSharedEvidence } from '@/lib/mul/actions'
 import { won } from '@/lib/mul/format'
 import { itemFor } from '@/lib/mul/items'
 import { useMul } from '@/lib/mul/store'
-import type { Trial, Vote } from '@/lib/mul/types'
+import type { AppData, Trial, Vote } from '@/lib/mul/types'
 import { Tally, VoteButtons } from './case-sheet'
 import { ItemArt } from './item-art'
 import { ExampleTag, PaperButton, Stamp } from './primitives'
 import { ReportButton, SharedComments } from './shared-comments'
 
-// Sends decisions made on published trials. A failed send is tried again on the next screen.
+// Undefined means published before evidence was public, so there is nothing to send.
+const evidencePending = (data: AppData, t: Trial) =>
+  !!t.sharedId && t.sharedEvidence !== undefined && t.sharedEvidence !== evidenceKey(data, t)
+
+export function EvidenceQuotes({ items }: { items: SharedEvidence[] }) {
+  return items.map(({ title, excerpt }, i) => (
+    <figure key={i} className="mt-1 border-l-2 border-primary pl-3 text-[15px] leading-relaxed wrap-anywhere">
+      <figcaption className="text-sm font-bold">증거 · {title} 일기</figcaption>
+      <blockquote>“{excerpt}”</blockquote>
+    </figure>
+  ))
+}
+
+// Sends decisions and evidence changed on published trials. A failed send is tried again on the next screen.
 export function SharedSync() {
   const { shared, data, update, navKey } = useMul()
   const sending = useRef(false)
   useEffect(() => {
     if (!shared || sending.current) return
-    const trial = data.trials.find((t) => t.sharedId && t.decision !== (t.sharedDecision ?? null))
-    if (!trial?.sharedId) return
-    const { id, sharedId, decision } = trial
-    sending.current = true
-    void sendDecision(sharedId, decision).then((result) => {
-      sending.current = false
-      if (result === 'done') update((d) => markSharedDecision(d, id, decision))
-      else if (result === 'missing') update((d) => linkShared(d, id, null))
+    const jobs = data.trials.flatMap((t) => {
+      if (!t.sharedId) return []
+      const { id, sharedId, decision } = t
+      const key = evidenceKey(data, t)
+      return [
+        // Evidence first: a withdrawn line should disappear as soon as possible.
+        ...(evidencePending(data, t)
+          ? [{ id, sharedId, change: { evidence: evidenceShown(data, t) }, done: (d: AppData) => markSharedEvidence(d, id, key) }]
+          : []),
+        ...(decision !== (t.sharedDecision ?? null)
+          ? [{ id, sharedId, change: { decision }, done: (d: AppData) => markSharedDecision(d, id, decision) }]
+          : []),
+      ]
     })
+    if (!jobs.length) return
+    sending.current = true
+    void (async () => {
+      const finished: ((d: AppData) => AppData)[] = []
+      for (const { id, sharedId, change, done } of jobs) {
+        const result = await sendChange(sharedId, change)
+        if (result === 'done') finished.push(done)
+        else if (result === 'missing') finished.push((d) => linkShared(d, id, null))
+      }
+      sending.current = false
+      if (finished.length) update((d) => finished.reduce((all, step) => step(all), d))
+    })()
   }, [shared, data.trials, update, navKey])
   return null
 }
 
 export function SharePanel({ trial }: { trial: Trial }) {
-  const { shared, update } = useMul()
+  const { shared, data, update } = useMul()
   const dialog = useRef<HTMLDialogElement>(null)
   const heading = useId()
   const busy = useRef(false)
@@ -70,11 +101,11 @@ export function SharePanel({ trial }: { trial: Trial }) {
 
   const share = () =>
     run(async () => {
-      const checked = checkShared(trial)
+      const checked = checkShared({ ...trial, evidence: evidenceShown(data, trial) })
       if ('error' in checked) return checked.error + ' 재판을 수정한 뒤 다시 공개해 주세요.'
       const result = await publish(checked.input)
       if ('error' in result) return result.error
-      if (update((d) => linkShared(d, trial.id, result.id))) return ''
+      if (update((d) => linkShared(d, trial.id, result.id, evidenceKey(data, trial)))) return ''
       await unpublish(result.id)
       return '내 기록에 저장하지 못해 공개를 취소했어요. 저장 공간과 다른 탭의 변경을 확인해 주세요.'
     })
@@ -96,7 +127,9 @@ export function SharePanel({ trial }: { trial: Trial }) {
           ? '재판소에 이 고민을 공개해요. 언제든 직접 취소할 수 있어요.'
           : pending
             ? '결정을 아직 공개하지 못했어요. 화면을 옮기면 다시 보내요.'
-            : '재판소의 다른 사람들도 이 고민을 볼 수 있어요. 내용을 고치려면 공개를 먼저 취소해 주세요.'}
+            : evidencePending(data, trial)
+              ? '바뀐 증거를 아직 공개하지 못했어요. 화면을 옮기면 다시 보내요.'
+              : '재판소의 다른 사람들도 이 고민을 볼 수 있어요. 내용을 고치려면 공개를 먼저 취소해 주세요.'}
       </p>
       {trial.sharedId && (
         <div className="w-full">
@@ -141,9 +174,10 @@ export function SharePanel({ trial }: { trial: Trial }) {
                 </p>
                 <p className="text-sm text-muted-foreground">{trial.category}</p>
                 <p className="wrap-anywhere">“{trial.worry}”</p>
+                <EvidenceQuotes items={evidenceShown(data, trial)} />
               </div>
               <p>누구나 위 내용과 나중에 내린 결정을 볼 수 있어요. 이름은 ‘익명’으로 나와요.</p>
-              <p>내 상황, 증거, 일기와 기준은 공개되지 않아요.</p>
+              <p>내 상황과 기준, 증거로 고르지 않은 일기 내용은 공개되지 않아요.</p>
               <p className="text-sm text-muted-foreground">
                 로그인하지 않고 공개하면, 이 브라우저의 데이터를 지운 뒤에는 직접 삭제할 수 없어요.
               </p>
@@ -169,7 +203,7 @@ export function SharePanel({ trial }: { trial: Trial }) {
 }
 
 export function SharedList({ view = 'all' }: { view?: 'all' | 'joined' }) {
-  const { shared, data, push } = useMul()
+  const { shared, data, push, stack } = useMul()
   const [entries, setEntries] = useState<SharedTrial[] | null>(null)
   const [failed, setFailed] = useState(false)
 
@@ -185,6 +219,15 @@ export function SharedList({ view = 'all' }: { view?: 'all' | 'joined' }) {
   useEffect(() => {
     if (shared) void load()
   }, [shared, load])
+
+  // Coming back here, the saved position could not be reached until the list made the page long enough.
+  const [returnTo] = useState(stack[stack.length - 1].scrollY)
+  const restored = useRef(false)
+  useLayoutEffect(() => {
+    if (!entries || restored.current) return
+    restored.current = true
+    if (window.scrollY < returnTo) window.scrollTo(0, returnTo)
+  }, [entries, returnTo])
 
   if (!shared) return null
   const joined = view === 'joined'
@@ -311,6 +354,7 @@ function SharedRow({
           {entry.category} · <span className="tabular-nums">{won(entry.price)}</span>
         </p>
         <p className="text-[15px] leading-relaxed wrap-anywhere">“{entry.worry}”</p>
+        <EvidenceQuotes items={entry.evidence} />
         {entry.mine &&
           (localId ? (
             <PaperButton variant="quiet" className="self-start" onClick={() => onOpen(localId)}>

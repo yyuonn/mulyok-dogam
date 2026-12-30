@@ -171,7 +171,7 @@ try {
   await p.reload()
   await p.locator('nav').getByText('재판소').click()
   await click('+ 내 고민 올리기')
-  await click('패션')
+  assert(await p.getByRole('radio', { name: '패션' }).isChecked())
   await see('새 기준은 가방 폭')
   await click('도감')
   await click('소비 기록')
@@ -185,7 +185,8 @@ try {
   assert.equal((await data()).criteria.length, 1)
   await click('재판소')
   await click('+ 내 고민 올리기')
-  await click('패션')
+  // The category picked before leaving is still selected.
+  assert(await p.getByRole('radio', { name: '패션' }).isChecked())
   await see('가방 안쪽 폭을 재 보자')
   assert.doesNotMatch(await aside.innerText(), /새 기준/)
   await click('취미')

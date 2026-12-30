@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { checkMessage, MESSAGE_LIMIT, type Entry } from '@/lib/guestbook/rules'
 import { todayISO } from '@/lib/mul/format'
+import { useDraftText } from '../draft'
 import { Field, PageTitle, PaperButton, textareaClass } from '../primitives'
 
 // Only the day of the last message is kept, apart from the user's own records.
@@ -27,7 +28,7 @@ function rememberToday() {
 export function GuestbookScreen() {
   const [entries, setEntries] = useState<Entry[] | null>(null)
   const [failed, setFailed] = useState(false)
-  const [text, setText] = useState('')
+  const [text, setText] = useDraftText('guestbook')
   const [error, setError] = useState('')
   const [saved, setSaved] = useState(false)
   const [done, setDone] = useState(false)

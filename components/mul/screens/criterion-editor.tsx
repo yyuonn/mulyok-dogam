@@ -5,23 +5,29 @@ import { addCriterion, editCriterion } from '@/lib/mul/actions'
 import { formatDate, uid, won } from '@/lib/mul/format'
 import { useMul } from '@/lib/mul/store'
 import type { Diary } from '@/lib/mul/types'
+import { DraftBar, useDraft, useKeepDraft } from '../draft'
 import { Field, PaperButton, PageTitle, textareaClass } from '../primitives'
 
 const FALLBACK_QUESTION = '다음에 꼭 확인하고 싶은 점은 뭐야?'
 
-export function CriterionEditor({
-  diaryId,
-  criterionId,
-  question,
-}: {
+interface Props {
   diaryId?: string
   criterionId?: string
   question?: string
-}) {
+}
+
+export function CriterionEditor(props: Props) {
+  const [round, setRound] = useState(0)
+  return <CriterionForm key={round} {...props} onReset={() => setRound((n) => n + 1)} />
+}
+
+function CriterionForm({ diaryId, criterionId, question, onReset }: Props & { onReset: () => void }) {
   const { data, update, back, openFrom } = useMul()
   const current = data.criteria.find((c) => c.id === criterionId)
   const diary = data.diaries.find((d) => !d.draft && d.id === (current?.sourceDiaryId ?? diaryId))
-  const [text, setText] = useState(current?.text ?? question ?? '')
+  const draft = useDraft(`criterion:${criterionId ?? diaryId}`, () => ({ text: current?.text ?? question ?? '' }), !criterionId)
+  const [text, setText] = useState(draft.values.text)
+  const { dirty, failed, clear } = useKeepDraft(draft, { text })
   const [error, setError] = useState('')
   const [saved, setSaved] = useState(false)
   if (!diary && !current)
@@ -35,7 +41,9 @@ export function CriterionEditor({
       return
     }
     if (current) {
-      if (update((d) => editCriterion(d, current.id, value))) back()
+      if (!update((d) => editCriterion(d, current.id, value))) return
+      clear()
+      back()
       return
     }
     if (!diary) return
@@ -51,6 +59,7 @@ export function CriterionEditor({
       )
     )
       return
+    clear()
     setSaved(true)
   }
 
@@ -110,6 +119,15 @@ export function CriterionEditor({
       <PaperButton block onClick={save}>
         {current ? '수정 저장하기' : '기준 저장하기'}
       </PaperButton>
+      {dirty && (
+        <DraftBar
+          failed={failed}
+          onReset={() => {
+            clear()
+            onReset()
+          }}
+        />
+      )}
     </div>
   )
 }

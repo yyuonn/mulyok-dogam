@@ -21,6 +21,7 @@ const toTrial = (row: Row): SharedTrial => ({
   price: Number(row.price),
   category: row.category as SharedTrial['category'],
   worry: String(row.worry),
+  evidence: row.evidence as SharedTrial['evidence'],
   decision: (row.decision ?? null) as SharedTrial['decision'],
   createdAt: new Date(row.created_at as string).toISOString(),
   mine: row.mine === true,
@@ -49,7 +50,7 @@ export function courtStore(sql: Query): CourtStore {
   }
   async function select(owner: string | null, view: 'all' | 'joined' | 'one', id: string | null = null) {
     const rows = await sql`
-      select t.id, title, price, category, worry, decision, t.created_at,
+      select t.id, title, price, category, worry, evidence, decision, t.created_at,
         coalesce(owner_hash = ${owner}::text, false) as mine, v.buy, v.wait, v.my_vote, h.hidden,
         (select count(*) from shared_comments c
           where c.trial_id = t.id and not exists (select 1 from shared_hidden x where x.id = c.id)) as comments,
@@ -84,17 +85,20 @@ export function courtStore(sql: Query): CourtStore {
   return {
     list: select,
     read,
-    async add(owner, { title, price, category, worry }) {
+    async add(owner, { title, price, category, worry, evidence }) {
+      const proof = JSON.stringify(evidence)
       // A retry after a lost answer returns the trial that was already saved.
       const same = await sql`
         select id from shared_trials
         where owner_hash = ${owner} and title = ${title} and price = ${price}::bigint
-          and category = ${category} and worry = ${worry} and decision is null
+          and category = ${category} and worry = ${worry}
+          and evidence = ${proof}::text::jsonb and decision is null
         limit 1`
       if (same[0]) return read(owner, String(same[0].id))
       const rows = await sql`
-        insert into shared_trials (owner_hash, title, price, category, worry)
-        select ${owner}::text, ${title}::text, ${price}::bigint, ${category}::text, ${worry}::text
+        insert into shared_trials (owner_hash, title, price, category, worry, evidence)
+        select ${owner}::text, ${title}::text, ${price}::bigint, ${category}::text, ${worry}::text,
+          ${proof}::text::jsonb
         where (select count(*) from shared_trials
             where owner_hash = ${owner} and created_at > now() - interval '1 day') < ${SHARED_PER_DAY}
           and (select count(*) from shared_trials where created_at > now() - interval '1 minute') < 20
@@ -104,6 +108,12 @@ export function courtStore(sql: Query): CourtStore {
     async decide(owner, id, decision) {
       const rows = await sql`
         update shared_trials set decision = ${decision}::text
+        where id = ${id}::uuid and owner_hash = ${owner} returning id`
+      return outcome(rows, id)
+    },
+    async present(owner, id, evidence) {
+      const rows = await sql`
+        update shared_trials set evidence = ${JSON.stringify(evidence)}::text::jsonb
         where id = ${id}::uuid and owner_hash = ${owner} returning id`
       return outcome(rows, id)
     },

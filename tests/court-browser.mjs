@@ -31,7 +31,7 @@ try {
   assert(await a.button('재판 수정').isDisabled())
   let [row, ...rest] = await rows()
   assert.equal(rest.length, 0)
-  assert.deepEqual(Object.keys(row).sort(), ['category', 'created_at', 'decision', 'id', 'owner_hash', 'price', 'reviewed', 'title', 'worry'])
+  assert.deepEqual(Object.keys(row).sort(), ['category', 'created_at', 'decision', 'evidence', 'id', 'owner_hash', 'price', 'reviewed', 'title', 'worry'])
   const key = await a.p.evaluate(() => localStorage.getItem('mulyok-dogam:court-key'))
   assert(key && row.owner_hash !== key)
 

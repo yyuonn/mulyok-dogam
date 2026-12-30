@@ -86,6 +86,8 @@ export interface Trial {
   // Set while the trial is published to everyone. sharedDecision is the result others can already see.
   sharedId?: string
   sharedDecision?: Decision | null
+  // The evidence others can already see, as evidenceKey() writes it.
+  sharedEvidence?: string
   createdAt: string
 }
 

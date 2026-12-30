@@ -5,6 +5,7 @@ import { createInitialData } from './sample-data'
 import type { AppData, Category, WorldId } from './types'
 import type { Mode } from '../ai/contracts'
 import type { Provider } from '../auth/server'
+import { dropDrafts } from './drafts'
 import { openStorage } from './storage'
 
 export type TabName = 'home' | 'court' | 'diary' | 'dex'
@@ -122,7 +123,9 @@ export function MulProvider({
   const update = useCallback((fn: (d: AppData) => AppData, failureMessage?: string) => {
     if (!storage.current) return false
     try {
-      setData(storage.current.save(fn))
+      const next = storage.current.save(fn)
+      setData(next)
+      dropDrafts(window.localStorage, next)
       setStorageError('')
       return true
     } catch {
@@ -175,6 +178,7 @@ export function MulProvider({
     if (!storage.current) return
     try {
       setData(storage.current.reset())
+      dropDrafts(window.localStorage)
       setStorageError('')
     } catch {
       setStorageError('기록을 지우지 못했어요. 브라우저 설정과 다른 탭의 변경을 확인해 주세요.')

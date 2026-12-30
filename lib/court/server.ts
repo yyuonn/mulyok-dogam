@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { readBody } from '../ai/server'
 import { reply, sameOrigin } from '../guestbook/server'
 import type { Decision, Vote } from '../mul/types'
-import { checkComment, checkShared, UUID, type SharedComment, type SharedInput, type SharedTrial } from './rules'
+import { checkComment, checkEvidence, checkShared, UUID, type SharedComment, type SharedEvidence, type SharedInput, type SharedTrial } from './rules'
 
 export type Change = 'done' | 'denied' | 'missing'
 
@@ -15,6 +15,7 @@ export interface CourtStore {
   // Returns null when this browser or everyone together has published too much.
   add(owner: string, input: SharedInput): Promise<SharedTrial | null>
   decide(owner: string, id: string, decision: Decision | null): Promise<Change>
+  present(owner: string, id: string, evidence: SharedEvidence[]): Promise<Change>
   remove(owner: string, id: string): Promise<Change>
   // 'closed' covers decided trials and moments when everyone together votes too fast.
   vote(voter: string, id: string, vote: Vote): Promise<SharedTrial | 'denied' | 'missing' | 'closed'>
@@ -106,12 +107,19 @@ export async function publishShared(store: CourtStore | null, req: Request) {
   })
 }
 
-export async function decideShared(store: CourtStore | null, req: Request, id: string) {
+// Changes the decision or the evidence, one at a time.
+export async function changeShared(store: CourtStore | null, req: Request, id: string) {
   if (!sameOrigin(req)) return reply(403, { error: 'origin' })
   if (!isJson(req)) return reply(415, { error: 'type' })
   const owner = await ownerOf(store, req)
   if (owner instanceof Response) return owner
-  const decision = (await readBody(req).catch(() => null))?.decision
+  const body = await readBody(req).catch(() => null)
+  if (owner && UUID.test(id) && body?.evidence !== undefined) {
+    const checked = checkEvidence(body.evidence)
+    if ('error' in checked) return reply(400, { error: 'invalid' })
+    return guarded('present', store, async (s) => changed(await s.present(owner, id, checked.evidence)))
+  }
+  const decision = body?.decision
   if (!owner || !UUID.test(id) || ![null, 'bought', 'skipped'].includes(decision)) return reply(400, { error: 'invalid' })
   return guarded('decide', store, async (s) => changed(await s.decide(owner, id, decision)))
 }
