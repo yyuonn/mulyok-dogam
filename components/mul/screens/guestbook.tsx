@@ -2,7 +2,27 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { checkMessage, MESSAGE_LIMIT, type Entry } from '@/lib/guestbook/rules'
+import { todayISO } from '@/lib/mul/format'
 import { Field, PageTitle, PaperButton, textareaClass } from '../primitives'
+
+// Only the day of the last message is kept, apart from the user's own records.
+const DAY_KEY = 'mulyok-dogam:guestbook-day'
+
+function wroteToday() {
+  try {
+    return localStorage.getItem(DAY_KEY) === todayISO()
+  } catch {
+    return false
+  }
+}
+
+function rememberToday() {
+  try {
+    localStorage.setItem(DAY_KEY, todayISO())
+  } catch {
+    // The message is already saved. Without storage the firewall limit still applies.
+  }
+}
 
 export function GuestbookScreen() {
   const [entries, setEntries] = useState<Entry[] | null>(null)
@@ -10,9 +30,11 @@ export function GuestbookScreen() {
   const [text, setText] = useState('')
   const [error, setError] = useState('')
   const [saved, setSaved] = useState(false)
+  const [done, setDone] = useState(false)
   const [sending, setSending] = useState(false)
   const busy = useRef(false)
   const input = useRef<HTMLTextAreaElement>(null)
+  const notice = useRef<HTMLDivElement>(null)
 
   const load = useCallback(async () => {
     setFailed(false)
@@ -25,13 +47,22 @@ export function GuestbookScreen() {
     }
   }, [])
   useEffect(() => {
+    setDone(wroteToday())
     void load()
   }, [load])
+  // The form disappears after sending, so move focus to the message that replaces it.
+  useEffect(() => {
+    if (saved) notice.current?.focus({ preventScroll: true })
+  }, [saved])
 
   async function submit(e: FormEvent) {
     e.preventDefault()
     if (busy.current) return
-    setSaved(false)
+    // Another tab may have written since this screen opened.
+    if (wroteToday()) {
+      setDone(true)
+      return
+    }
     const checked = checkMessage(text)
     if ('error' in checked) {
       setError(checked.error)
@@ -50,8 +81,10 @@ export function GuestbookScreen() {
       if (res.status === 201) {
         const { entry } = (await res.json()) as { entry: Entry }
         setEntries((list) => [entry, ...(list ?? []).filter((x) => x.id !== entry.id)])
+        rememberToday()
         setText('')
         setSaved(true)
+        setDone(true)
         if (failed) void load()
       } else {
         setError(
@@ -71,9 +104,15 @@ export function GuestbookScreen() {
   const length = [...text].length
   return (
     <div className="flex flex-col gap-5 break-keep">
-      <PageTitle sub="이름 없이 한마디 남겨 주세요. 모두에게 공개되고, 남긴 뒤에는 직접 고치거나 지울 수 없어요.">
+      <PageTitle sub="이름 없이 하루에 한 번 남길 수 있어요. 모두에게 공개되고, 남긴 뒤에는 직접 고치거나 지울 수 없어요.">
         다녀간 사람들의 한마디
       </PageTitle>
+      {done ? (
+        <div ref={notice} tabIndex={-1} role="status" className="rounded-2xl bg-muted px-4 py-3 outline-none">
+          <p className="font-bold">{saved ? '방명록에 남겼어요.' : '오늘은 이미 남겼어요.'}</p>
+          <p className="text-[15px]">내일 또 들러 주세요.</p>
+        </div>
+      ) : (
       <form onSubmit={submit} noValidate className="flex flex-col gap-3">
         <Field id="guestbook-message" label="남길 말" error={error} hint={`${length}/${MESSAGE_LIMIT}자 · 연락처, 이름, 링크는 쓸 수 없어요.`}>
           <textarea
@@ -84,7 +123,6 @@ export function GuestbookScreen() {
             onChange={(e) => {
               setText(e.target.value)
               setError('')
-              setSaved(false)
             }}
             aria-invalid={!!error}
             aria-describedby={error ? 'guestbook-message-error' : 'guestbook-message-hint'}
@@ -94,10 +132,8 @@ export function GuestbookScreen() {
         <PaperButton type="submit" block disabled={sending}>
           {sending ? '남기는 중' : '익명으로 남기기'}
         </PaperButton>
-        <p role="status" className="text-sm font-bold text-primary empty:hidden">
-          {saved && '방명록에 남겼어요.'}
-        </p>
       </form>
+      )}
 
       <section aria-labelledby="guestbook-list" className="flex flex-col gap-2">
         <h3 id="guestbook-list" className="text-xl font-black">
