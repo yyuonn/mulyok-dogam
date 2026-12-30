@@ -41,8 +41,15 @@ try {
   await p.getByRole('button', { name: '뒤로' }).click()
   await a.text('+ 내 고민 올리기').first().waitFor()
   assert.equal(await p.getByRole('tab', { name: '내 재판' }).getAttribute('aria-selected'), 'true')
+  // So does leaving for another page and coming back.
+  await openNew()
+  await filled()
+  const site = p.url()
+  await p.goto('about:blank')
+  await p.goBack()
+  await filled()
   // Opening the site anew starts at home.
-  await p.goto(p.url())
+  await p.goto(site)
   await a.text('지갑 서기의 접수처').waitFor()
   await openNew()
   await filled()

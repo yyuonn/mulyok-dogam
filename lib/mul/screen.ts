@@ -64,8 +64,8 @@ export function parseScreen(raw: string | null, data: AppData): Screen | null {
 export function readScreen(data: AppData): Screen | null {
   try {
     const entry = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined
-    // Phones also drop background tabs and load them again on return.
-    const again = entry?.type === 'reload' || (document as { wasDiscarded?: boolean }).wasDiscarded
+    // Phones also drop background tabs and load them again on return, which may count as going back.
+    const again = entry?.type === 'reload' || entry?.type === 'back_forward' || (document as { wasDiscarded?: boolean }).wasDiscarded
     return again ? parseScreen(sessionStorage.getItem(KEY), data) : null
   } catch {
     return null
