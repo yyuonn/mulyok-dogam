@@ -1,0 +1,27 @@
+# When this file exists, keep the .gitignore entries that matter here too.
+node_modules
+.next
+dist
+out
+build
+*.tsbuildinfo
+.DS_Store
+*.log
+.env*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+.aws
+
+# Not needed to build the app
+/docs
+/tests
+/참고디자인.md
+
+# Old iCloud copies of the source folders
+/app 2
+/components 2
+/lib 2
+/public 2
